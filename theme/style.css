@@ -1,0 +1,24 @@
+body { max-width: 68rem; margin: auto; padding: 0 1.25rem; font: 1rem/1.6 system-ui, sans-serif; color: #202a26; overflow-wrap: anywhere }
+a { color: #07653f; text-underline-offset: .15em }
+header, footer, aside { padding: 1rem 0 }
+header { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #dbe3df }
+header a:first-child, [aria-current] { font-weight: bold }
+header a, nav a, :is(h2,h3) a { color: inherit; text-decoration: none }
+a:hover { text-decoration: underline }
+.layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 2rem }
+nav, aside, footer { font-size: .9rem }
+nav h2 { font-size: .85rem; margin: 1.5rem 0 .4rem; color: #596961 }
+nav a { display: flex; gap: .5rem; align-items: center; padding: .25rem 0 }
+nav svg { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6 }
+aside, footer, th, td { border-top: 1px solid #dbe3df }
+code, pre { background: #f3f6f5 }
+pre, blockquote { margin: 1rem 0; padding: 1rem }
+blockquote { border-left: .2rem solid #07653f }
+.console span::before { content: "$ "; color: #07653f }
+pre, .table { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; text-align: left }
+th, td { padding: .5rem }
+@media (max-width: 46rem) {
+  .layout { display: flex; flex-direction: column-reverse; gap: 0 }
+  nav { padding-bottom: 2rem }
+}
