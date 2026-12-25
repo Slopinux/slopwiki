@@ -6,14 +6,13 @@ from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
 import re
-from string import Template
 import sys
 from unicodedata import normalize
-from wiki_io import check_html, publish, read, regular
+from wiki_io import check_html, publish, read
+from wiki_theme import NAME, labels, load_theme, menu, navigation
 
 ROOT = Path(__file__).resolve().parent
 THEME = ROOT / "theme"
-NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 INLINE = re.compile(
     r"`([^`]+)`|\*\*([^*]+)\*\*|\[\[([^\[\]]*)\]\]|\[\[|"
     r"\[([^\[\]]+)\]\((https?://)"
@@ -28,6 +27,7 @@ class Page:
     blocks: list = field(default_factory=list)
     sections: dict = field(default_factory=dict)
     backlinks: set = field(default_factory=set)
+    toc: bool | None = None
 
     @property
     def name(self):
@@ -54,6 +54,9 @@ def parse(path):
             continue
         line = line.strip()
         if not line:
+            continue
+        if line in ("__TOC__", "__NOTOC__"):
+            page.toc = line == "__TOC__"
             continue
         heading = re.fullmatch(r"(##|###) +(.+)", line)
         if heading:
@@ -159,10 +162,33 @@ def table_rows(data, page, pages):
         yield f"<tr>{row}</tr>"
 
 
-def render(page, pages):
+def contents(page, label):
+    if not page.sections or page.toc is False or (page.toc is None and len(page.sections) < 3):
+        return ""
+    groups = []
+    for tag, key in page.blocks:
+        if tag in ("h2", "h3"):
+            item = f'<a href="#{key}">{escape(page.sections[key])}</a>'
+            if tag == "h2" or not groups:
+                groups.append((item, []))
+            else:
+                groups[-1][1].append(item)
+
+    def listing(items):
+        return "<ol>" + "".join(f"<li>{item}</li>" for item in items) + "</ol>"
+
+    rows = listing(item + (listing(sub) if sub else "") for item, sub in groups)
+    return f'<details class="toc" open><summary>{escape(label)}</summary>{rows}</details>'
+
+
+def render(page, pages, ui):
     html = []
+    toc = contents(page, ui["contents"])
     for tag, data in page.blocks:
         if tag in ("h2", "h3"):
+            if toc:
+                html.append(toc)
+                toc = ""
             title = escape(page.sections[data])
             html.append(f'<{tag} id="{data}"><a href="#{data}">{title}</a></{tag}>')
         elif tag == "pre":
@@ -182,67 +208,8 @@ def render(page, pages):
     return "\n".join(html)
 
 
-def menu(source, pages, order):
-    path = source / "menu.txt"
-    if path.is_symlink() or (path.exists() and not path.is_file()):
-        raise ValueError(f"{path}: wymagany zwykły plik")
-    groups = [("Strony", [])]
-    seen = set()
-    if path.exists():
-        for n, line in enumerate(read(path).splitlines(), 1):
-            line = line.strip()
-            if line.startswith("# "):
-                groups.append((line[2:], []))
-            elif line:
-                name, _, title = line.partition(" ")
-                if name not in pages or name in seen:
-                    raise ValueError(f"{path}:{n}: nieznana lub powtórzona strona: {name}")
-                groups[-1][1].append((name, title.strip() or pages[name].title))
-                seen.add(name)
-    rest = [(name, pages[name].title) for name in order if name not in seen]
-    groups.append(("Pozostałe" if seen else "Strony", rest))
-    return [(title, items) for title, items in groups if items]
-
-
-def navigation(groups, current, icons):
-    result = []
-    for group, items in groups:
-        result.append(f"<h2>{escape(group)}</h2>")
-        for name, title in items:
-            active = ' aria-current="page"' if current == name else ""
-            icon = icons.get(name, icons.get("default"))
-            svg = (f'<svg aria-hidden="true" viewBox="0 0 24 24">'
-                   f'<path d="{escape(icon)}"/></svg>') if icon else ""
-            result.append(f'<a href="{name}.html"{active}>{svg}{escape(title)}</a>')
-    return "\n".join(result)
-
-
-def load_theme(theme):
-    path = theme / "page.html"
-    template = Template(read(path))
-    fields = set()
-    for match in template.pattern.finditer(template.template):
-        key = match["named"] or match["braced"]
-        if match["escaped"]:
-            continue
-        if key not in {"site", "title", "nav", "body", "related", "kind"}:
-            line = template.template.count("\n", 0, match.start()) + 1
-            raise ValueError(f"{path}:{line}: nieznane pole: {match[0]}")
-        fields.add(key)
-    icons = {}
-    if "nav" in fields:
-        path = theme / "icons.txt"
-        for n, line in enumerate(read(path, optional=True).splitlines(), 1):
-            if not line.strip():
-                continue
-            pair = line.split(maxsplit=1)
-            if len(pair) != 2 or pair[0] in icons or not NAME.fullmatch(pair[0]):
-                raise ValueError(f"{path}:{n}: wymagane unikalne ID i ścieżka SVG")
-            icons[pair[0]] = pair[1]
-    return template, fields, icons
-
-
-def build(source, theme=THEME):
+def build(source, theme=THEME, *, lang="pl"):
+    ui = labels(source, lang)
     pages = {}
     for path in sorted(source.glob("*.md")):
         if path.is_symlink() or not path.is_file() or not NAME.fullmatch(path.stem) or path.stem == "indeks":
@@ -251,29 +218,27 @@ def build(source, theme=THEME):
     if "index" not in pages:
         raise ValueError(f"{source}: brak index.md")
     order = sorted(pages, key=lambda name: pages[name].title.casefold())
-    pages["indeks"] = Page(Path("indeks.md"), "Indeks stron")
-    groups = menu(source, pages, order)
-    bodies = {key: render(pages[key], pages) for key in order}
+    pages["indeks"] = Page(Path("indeks.md"), ui["all"])
+    groups = menu(source, pages, order, ui)
+    bodies = {key: render(pages[key], pages, ui) for key in order}
     bodies["indeks"] = '<ul class="index">' + "".join(
         f"<li>{link(name, pages[name].title)}</li>" for name in order
     ) + "</ul>"
-    template, fields, icons = load_theme(theme)
-    files = {"style.css": regular(theme / "style.css").read_bytes()}
-    for path in sorted(theme.glob("*.svg")):
-        if path.is_symlink() or not path.is_file() or not NAME.fullmatch(path.stem):
-            raise ValueError(f"{path}: niedozwolona nazwa lub typ pliku")
-        files[path.name] = path.read_bytes()
+    files = {}
+    template, fields, icons = load_theme(theme, files, ui)
+    strings = {key: escape(value) for key, value in ui.items()}
     for name, body in bodies.items():
         page = pages[name]
         related = ""
         if page.backlinks:
             refs = [link(k, pages[k].title) for k in sorted(page.backlinks, key=lambda k: (pages[k].title.casefold(), k))]
-            related = '<aside><b>Linkują tutaj</b> ' + " · ".join(refs) + "</aside>"
+            related = f'<aside><b>{strings["backlinks"]}</b> ' + " · ".join(refs) + "</aside>"
         html = template.substitute(
             site=escape(pages["index"].title),
             title=escape(page.title),
             nav=navigation(groups, name, icons) if "nav" in fields else "", body=body, related=related,
             kind="home" if name == "index" else "article",
+            **strings,
         )
         files[name + ".html"] = html.encode("utf-8")
     check_html(files)
@@ -289,9 +254,10 @@ def main():
     parser.add_argument("--theme", type=Path, default=Path("theme") if Path("theme").is_dir() else THEME,
                         help="motyw (domyślnie lokalny theme/ lub motyw generatora)")
     parser.add_argument("--check", action="store_true", help="sprawdź wiki bez zapisywania plików")
+    parser.add_argument("--lang", default="pl", help="język witryny (pl, en lub własny kod)")
     args = parser.parse_args()
     try:
-        files = build(args.source, args.theme)
+        files = build(args.source, args.theme, lang=args.lang)
         if not args.check:
             if args.output.resolve() == args.source.resolve():
                 raise ValueError("źródła i wynik wymagają osobnych katalogów")

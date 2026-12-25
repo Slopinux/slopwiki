@@ -242,3 +242,46 @@ class WikiTest(unittest.TestCase):
             self.write("page.html", bad + "$body")
             with self.assertRaisesRegex(ValueError, "index.html"):
                 wiki.build(self.source, self.source)
+
+    def test_large_wiki(self):
+        for i in range(499):
+            self.write(f"a{i}.md", f"# Article {i}")
+        files = wiki.build(self.source)
+        self.assertLess(sum(map(len, files.values())), 1_500_000)
+        self.assertNotIn(b"a499", files["index.html"])
+        self.assertIn(b"a498.html", files["indeks.html"])
+        self.assertNotIn(b"a498.html", files["index.html"])
+
+    def test_compact_menu_and_labels(self):
+        self.write("a.md", "# Article\n[[index]]")
+        self.write("menu.txt", "@only\nindex")
+        self.write("labels.txt", "backlinks=See & read")
+        files = wiki.build(self.source, lang="en")
+        text = files["index.html"].decode()
+        self.assertIn('lang="en"', text)
+        self.assertIn('href="#wiki:content"', text)
+        self.assertIn("See &amp; read", text)
+        self.assertNotIn("Article", text.split("</nav>")[0])
+        self.assertIn(b"Article", files["indeks.html"])
+        self.assertIn("All pages", text)
+        self.assertEqual(self.generate("--lang", "en", "--check").returncode, 0)
+
+    def test_toc(self):
+        self.write("index.md", "# Test\n## A\n### A-2\n## A\n### A")
+        html = wiki.build(self.source)["index.html"].decode()
+        self.assertIn('href="#a">A</a><ol><li>', html)
+        self.assertIn('href="#a-4"', html)
+        self.write("index.md", "# Test\n__NOTOC__\n## A\n### A-2\n## A\n### A")
+        self.assertNotIn(b"<details", wiki.build(self.source)["index.html"])
+
+    def test_theme_selection(self):
+        (self.source / "theme").mkdir()
+        self.write("theme/page.html", "$lang:$nav:$body")
+        self.write("theme/style.css", "")
+        args = [sys.executable, wiki.__file__, self.source, "-o", self.output]
+        subprocess.run(args, cwd=self.source, check=True, capture_output=True)
+        page = self.output / "index.html"
+        self.assertTrue(page.read_text().startswith("pl:"))
+        self.assertNotIn("<svg", page.read_text())
+        subprocess.run(args + ["--theme", wiki.THEME], cwd=self.source, check=True, capture_output=True)
+        self.assertIn("<svg", page.read_text())

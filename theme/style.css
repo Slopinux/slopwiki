@@ -5,6 +5,12 @@ header { display: flex; justify-content: space-between; gap: 1rem; border-bottom
 header a:first-child, [aria-current] { font-weight: bold }
 header a, nav a, :is(h2,h3) a { color: inherit; text-decoration: none }
 a:hover { text-decoration: underline }
+:focus-visible { outline: 2px solid #07653f; outline-offset: 3px }
+.skip:not(:focus), nav input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+nav input, nav label { display: none }
+.toc { background: #f3f6f5; padding: .8rem 1rem; width: fit-content; font-size: .95rem; clear: both }
+.toc ol { margin: .25rem 0 0; padding-left: 1.5rem }
+summary, nav label { cursor: pointer; font-weight: 600 }
 .layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 2rem }
 nav, aside, footer { font-size: .9rem }
 nav h2 { font-size: .85rem; margin: 1.5rem 0 .4rem; color: #596961 }
@@ -19,6 +25,10 @@ pre, .table { overflow-x: auto }
 table { border-collapse: collapse; width: 100%; text-align: left }
 th, td { padding: .5rem }
 @media (max-width: 46rem) {
-  .layout { display: flex; flex-direction: column-reverse; gap: 0 }
-  nav { padding-bottom: 2rem }
+  .layout, nav input, nav label { display: block }
+  nav { padding: .8rem 0; border-bottom: 1px solid #dbe3df }
+  nav label::before { content: "▸ " }
+  nav input:checked + label::before { content: "▾ " }
+  nav input:focus-visible + label { outline: 2px solid #07653f }
+  nav input:not(:checked) ~ div { display: none }
 }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl">
+<html lang="$lang">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,17 +7,22 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<a class="skip" href="#wiki:content">$skip</a>
 <header>
   <a href="index.html">$site</a>
-  <a href="indeks.html">Indeks stron</a>
+  <a href="indeks.html">$all</a>
 </header>
 <div class="layout">
-  <nav aria-label="Strony wiki">$nav</nav>
-  <main class="$kind">
+  <nav aria-label="$pages">
+    <input type="checkbox" id="wiki:toggle" aria-controls="wiki:menu">
+    <label for="wiki:toggle">$pages</label>
+    <div id="wiki:menu">$nav</div>
+  </nav>
+  <main id="wiki:content" tabindex="-1" class="$kind">
     <h1>$title</h1>
     $body
     $related
-    <footer><a href="#">Na górę ↑</a></footer>
+    <footer><a href="#">$top ↑</a></footer>
   </main>
 </div>
 </body>
