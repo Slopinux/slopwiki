@@ -205,6 +205,18 @@ class WikiTest(unittest.TestCase):
             wiki.publish(new, self.output)
         self.assertEqual(foreign.read_bytes(), b"keep")
 
+    def test_interrupted_retry_with_edited_source(self):
+        replace = Path.replace
+        def interrupt(path, target):
+            if path.name == ".slopwiki":
+                raise OSError("interrupted")
+            return replace(path, target)
+        for content in [b"first", b"second"]:
+            with patch.object(Path, "replace", interrupt), self.assertRaises(OSError):
+                wiki.publish({"index.html": content}, self.output)
+        wiki.publish({"index.html": b"last"}, self.output)
+        self.assertEqual((self.output / "index.html").read_bytes(), b"last")
+
     def test_unicode_and_generated_links(self):
         nfd = unicodedata.normalize("NFD", "Żółć")
         self.write("index.md", f"# Test\n## {nfd}\n## Żółć\n[[#żółć]] [[#{nfd.lower()}-2]]")

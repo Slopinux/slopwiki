@@ -70,8 +70,10 @@ def publish(files, output):
     output.mkdir(parents=True, exist_ok=True)
     manifest = output / ".slopwiki"
     old = set()
+    recovering = False
     for line in read(manifest, optional=True).splitlines():
         name, _, digest = line.partition("\t")
+        recovering |= bool(digest)
         if not OUTPUT.fullmatch(name) or name in old:
             raise ValueError(f"{manifest}: nieprawidłowa nazwa pliku")
         path = output / name
@@ -92,7 +94,7 @@ def publish(files, output):
         (stage / manifest.name).write_text("".join(f"{n}\n" for n in sorted(files)), encoding="utf-8")
         # Journal ownership before changing the file set. During recovery
         # accept new or retired names only if their bytes match this build.
-        if files.keys() != old:
+        if recovering or files.keys() != old:
             records = []
             for name in sorted(files.keys() | old):
                 if name in old and name in files:
