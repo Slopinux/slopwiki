@@ -22,6 +22,7 @@ def build(source, theme=THEME, *, lang="pl", search=None):
     groups = menu(source, pages, site.order, ui)
     bodies = site.articles(search)
     files = dict(site.redirect_files())
+    files.update(site.images)
     template, fields, icons = load_theme(theme, files, ui)
     strings = {key: escape(value) for key, value in ui.items()}
     for name, body in bodies.items():

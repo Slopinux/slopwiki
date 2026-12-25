@@ -1,3 +1,4 @@
+from base64 import b64decode
 from pathlib import Path
 import subprocess
 import sys
@@ -353,3 +354,101 @@ class WikiTest(unittest.TestCase):
         self.assertEqual(full.count(b"<script>"), 1)
         self.assertNotIn(b"fetch(", full)
         self.assertEqual(self.generate("--search", "full", "--check").returncode, 0)
+
+    def test_lists_emphasis_and_console(self):
+        self.write("index.md", """# Home
+- *one*
+  1. two
+    - three
+  2. four
+- five
+```console
+echo <x>
+
+{{not-a-call}}
+```
+""")
+        html = wiki.build(self.source)["index.html"].decode()
+        self.assertIn("<ul><li><em>one</em><ol><li>two<ul><li>three</li></ul></li> "
+                      "<li>four</li></ol></li> <li>five</li></ul>", html)
+        self.assertIn("<span>echo &lt;x&gt;</span>\n<span></span>\n<span>{{not-a-call}}</span>", html)
+        for bad in ["  - orphan", "- x\n    - gap", "- x\n - odd"]:
+            self.write("index.md", "# Test\n" + bad)
+            with self.assertRaisesRegex(ValueError, "index.md:"):
+                wiki.build(self.source)
+
+    def test_references_and_bibliography(self):
+        self.write("index.md", """# Sources
+Oak[^tree] and ash[^tree].[^paper]
+
+[^paper]: [Paper](https://example.org/a_(b))
+[^tree]: [[tree|A & B]]
+""")
+        self.write("tree.md", "# Tree")
+        files = wiki.build(self.source, lang="en")
+        html = files["index.html"].decode()
+        self.assertIn('<li id="note:1"><a href="tree.html">A &amp; B</a>', html)
+        self.assertIn('href="#ref:1:2"', html)
+        self.assertIn('<li id="note:2"><a href="https://example.org/a_(b)">Paper', html)
+        self.assertIn(b"<aside>", files["tree.html"])
+        for text in ["[^a]", "[^a]: unused", "[^a]\n[^a]: a\n[^a]: b", "[^a]\n[^a]: [^a]"]:
+            self.write("index.md", "# Home\n" + text)
+            with self.assertRaisesRegex(ValueError, "index.md:"):
+                wiki.build(self.source)
+
+    def test_templates_and_infobox(self):
+        (self.source / "templates").mkdir()
+        self.write("templates/notice.md", "> **Note**: [[index|main]]")
+        self.write("index.md", """# Home
+{{notice}}
+:::infobox Fruit & trees
+| Kind | [[index|apple]] |
+| Count | `a|b` |
+:::
+""")
+        html = wiki.build(self.source)["index.html"].decode()
+        self.assertIn('<blockquote><strong>Note</strong>: <a href="index.html">main', html)
+        self.assertIn("<caption>Fruit &amp; trees</caption>", html)
+        self.assertIn('<th>Kind</th><td><a href="index.html">apple</a></td>', html)
+        self.assertIn("<th>Count</th><td><code>a|b</code></td>", html)
+        self.write("templates/notice.md", "{{notice}}")
+        for text in ["{{notice}}", "{{../other}}", "{{missing}}",
+                     ":::infobox Test\n| only |\n:::", ":::infobox Test\n| a | b |"]:
+            self.write("index.md", "# Home\n" + text)
+            with self.assertRaises(ValueError):
+                wiki.build(self.source)
+
+    def test_images(self):
+        (self.source / "images").mkdir()
+        pixel = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk"
+                          "+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+        (self.source / "images/pixel.png").write_bytes(pixel)
+        self.write("index.md", '# Image\n![" &](images/pixel.png) ![](images/pixel.png)')
+        files = wiki.build(self.source)
+        self.assertEqual(files["pixel.png"], pixel)
+        self.assertIn(b'src="pixel.png" alt="&quot; &amp;"', files["index.html"])
+        wiki.publish(files, self.output)
+        self.write("index.md", "# Image")
+        wiki.publish(wiki.build(self.source), self.output)
+        self.assertFalse((self.output / "pixel.png").exists())
+        self.write("images/fake.jpg", "text")
+        (self.source / "images/link.png").symlink_to("pixel.png")
+        for bad in ["../pixel.png", "images/../pixel.png", "images/link.png", "images/no.webp",
+                    "images/fake.jpg", "images/x.svg", "https://example.org/img.png"]:
+            self.write("index.md", f"# Image\n![alt]({bad})")
+            with self.assertRaises(ValueError):
+                wiki.build(self.source)
+
+    def test_symlinks_and_removed_asset(self):
+        self.write("page.html", "$body")
+        self.write("style.css", "body{}")
+        self.write("mark.svg", "<svg/>")
+        wiki.publish(wiki.build(self.source, self.source), self.output)
+        wiki.publish(wiki.build(self.source), self.output)
+        self.assertFalse((self.output / "mark.svg").exists())
+        for name in ("extra.md", "extra.svg"):
+            path = self.source / name
+            path.symlink_to("index.md")
+            with self.assertRaises(ValueError):
+                wiki.build(self.source, self.source)
+            path.unlink()

@@ -20,6 +20,7 @@ class Site:
     def __init__(self, source, ui):
         self.ui = ui
         self.pages = {}
+        self.images = {}
         self.names = defaultdict(set)
         self.redirects = {}
         self.categories = {}

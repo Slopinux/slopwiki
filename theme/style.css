@@ -26,7 +26,12 @@ blockquote { border-left: .2rem solid #07653f }
 pre, .table { overflow-x: auto }
 table { border-collapse: collapse; width: 100%; text-align: left }
 th, td { padding: .5rem }
+main img { max-width: 100%; height: auto }
+.infobox { float: right; clear: right; width: min(45%, 19rem); margin: 0 0 1rem 1.5rem; background: #f3f6f5; font-size: .9rem }
+.infobox caption { background: #e4efe9; font-weight: bold; padding: .5rem }
+aside, footer { clear: both }
 @media (max-width: 46rem) {
+  .infobox { float: none; width: 100%; margin-left: 0 }
   .layout, nav input, nav label { display: block }
   nav { padding: .8rem 0; border-bottom: 1px solid #dbe3df }
   nav label::before { content: "▸ " }

@@ -19,6 +19,7 @@ LABELS = {
     "categories": ("Kategorie", "Categories"),
     "search": ("Szukaj w tytułach i aliasach", "Search titles and aliases"),
     "fulltext": ("Szukaj w artykułach", "Search articles"),
+    "references": ("Przypisy", "References"),
 }
 
 
