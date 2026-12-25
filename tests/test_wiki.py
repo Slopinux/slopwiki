@@ -3,6 +3,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+import unicodedata
 
 import slopwiki as wiki
 
@@ -165,3 +167,78 @@ class WikiTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             wiki.publish(wiki.build(self.source), self.output)
         self.assertEqual((self.source / "keep.html").read_text(), "test")
+
+    def test_interrupted_publish(self):
+        baseline = {"index.html": b"old", "old.html": b"old"}
+        new = {"index.html": b"new", "a.html": b"new"}
+        replace = Path.replace
+        for fail in ("index.html", "a.html", ".slopwiki"):
+            wiki.publish(baseline, self.output)
+            def interrupt(path, target):
+                if path.name == fail and (fail != ".slopwiki" or (self.output / "a.html").exists()):
+                    raise OSError("interrupted")
+                return replace(path, target)
+            with patch.object(Path, "replace", interrupt), self.assertRaises(OSError):
+                wiki.publish(new, self.output)
+            wiki.publish(new, self.output)
+            self.assertEqual({p.name: p.read_bytes() for p in self.output.glob("*.html")}, new)
+
+    def test_interrupted_delete(self):
+        wiki.publish({"old.html": b""}, self.output)
+        with patch.object(Path, "unlink", side_effect=OSError), self.assertRaises(OSError):
+            wiki.publish({"new.html": b""}, self.output)
+        wiki.publish({"other.html": b""}, self.output)
+        self.assertEqual(list(self.output.glob("*.html")), [self.output / "other.html"])
+
+    def test_interrupted_foreign_file(self):
+        new = {"new.html": b"new"}
+        replace = Path.replace
+        def interrupt(path, target):
+            if path.name == "new.html":
+                raise OSError("interrupted")
+            return replace(path, target)
+        with patch.object(Path, "replace", interrupt), self.assertRaises(OSError):
+            wiki.publish(new, self.output)
+        foreign = self.output / "new.html"
+        foreign.write_bytes(b"keep")
+        with self.assertRaises(ValueError):
+            wiki.publish(new, self.output)
+        self.assertEqual(foreign.read_bytes(), b"keep")
+
+    def test_unicode_and_generated_links(self):
+        nfd = unicodedata.normalize("NFD", "Żółć")
+        self.write("index.md", f"# Test\n## {nfd}\n## Żółć\n[[#żółć]] [[#{nfd.lower()}-2]]")
+        self.write("a.md", "# A\n[[indeks]] [[indeks|All]] [[index#żółć-2]]")
+        html = wiki.build(self.source)["a.html"].decode()
+        self.assertIn('href="index.html#żółć-2"', html)
+        self.assertIn('href="indeks.html">All</a>', html)
+
+    def test_external_url(self):
+        url = "https://example.org/wiki/Test_(a_(b))?x=1&y=2#link"
+        self.write("index.md", f"# Test\n[test]({url}).")
+        self.assertIn(f'href="{url.replace("&", "&amp;")}">test</a>.',
+                      wiki.build(self.source)["index.html"].decode())
+
+    def test_input_errors(self):
+        (self.source / "a.md").write_bytes(b"# A\n\xff")
+        self.assertIn("a.md:2:", self.generate("--check").stderr)
+        (self.source / "a.md").unlink()
+        self.write("page.html", "$missing")
+        self.write("style.css", "")
+        self.write("icons.txt", "default M0\n\n")
+        def error():
+            return self.generate("--check", "--theme", self.source).stderr
+        self.assertRegex(error(), "page.html.*missing")
+        self.write("page.html", "$nav $body")
+        for icons in ["default X\nbad", "default X\ndefault Y"]:
+            self.write("icons.txt", icons)
+            self.assertIn("icons.txt:2:", error())
+
+    def test_final_html(self):
+        self.write("style.css", "")
+        self.write("icons.txt", "default M0")
+        for bad in ['<a href="#bad">', '<img src="absent.svg">', '<i id="x"><b id="x">',
+                    '<a href="../index.html">', '<a href="indeks.html#bad">']:
+            self.write("page.html", bad + "$body")
+            with self.assertRaisesRegex(ValueError, "index.html"):
+                wiki.build(self.source, self.source)
