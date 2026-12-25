@@ -1,4 +1,8 @@
 body { max-width: 68rem; margin: auto; padding: 0 1.25rem; font: 1rem/1.6 system-ui, sans-serif; color: #202a26; overflow-wrap: anywhere }
+h1, h2, h3 { line-height: 1.25; letter-spacing: -.025em; scroll-margin-top: 1rem }
+main h2 { margin: 1.4em 0 .65em; border-bottom: 1px solid #dbe3df; padding-bottom: .35em }
+main h3 { margin-bottom: .5em }
+main p { margin: 0 0 1em }
 a { color: #07653f; text-underline-offset: .15em }
 header, footer, aside { padding: 1rem 0 }
 header { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #dbe3df }
@@ -8,7 +12,7 @@ a:hover { text-decoration: underline }
 :focus-visible { outline: 2px solid #07653f; outline-offset: 3px }
 .skip:not(:focus), nav input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 nav input, nav label { display: none }
-.toc { background: #f3f6f5; padding: .8rem 1rem; width: fit-content; font-size: .95rem; clear: both }
+.toc { display: flow-root; background: #f3f6f5; padding: .8rem 1rem; width: fit-content; font-size: .95rem }
 .toc ol { margin: .25rem 0 0; padding-left: 1.5rem }
 summary, nav label { cursor: pointer; font-weight: 600 }
 input[type=search] { font: inherit; max-width: 100%; padding: .3rem .6rem; border: 1px solid #64716c; border-radius: .25rem }
@@ -16,20 +20,23 @@ output { font-variant-numeric: tabular-nums; white-space: nowrap }
 .layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 2rem }
 nav, aside, footer { font-size: .9rem }
 nav h2 { font-size: .85rem; margin: 1.5rem 0 .4rem; color: #596961 }
-nav a { display: flex; gap: .5rem; align-items: center; padding: .25rem 0 }
+nav a { display: flex; gap: .5rem; align-items: center; padding: .4rem .6rem; margin-left: -.6rem; border-radius: .25rem }
+nav [aria-current] { background: #e4efe9; color: #07653f }
 nav svg { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6 }
 aside, footer, th, td { border-top: 1px solid #dbe3df }
 code, pre { background: #f3f6f5 }
 pre, blockquote { margin: 1rem 0; padding: 1rem }
 blockquote { border-left: .2rem solid #07653f }
 .console span::before { content: "$ "; color: #07653f }
-pre, .table { overflow-x: auto }
+pre, .table { overflow-x: auto; margin-bottom: 1rem }
 table { border-collapse: collapse; width: 100%; text-align: left }
 th, td { padding: .5rem }
 main img { max-width: 100%; height: auto }
 .infobox { float: right; clear: right; width: min(45%, 19rem); margin: 0 0 1rem 1.5rem; background: #f3f6f5; font-size: .9rem }
+.infobox th { width: 52% }
 .infobox caption { background: #e4efe9; font-weight: bold; padding: .5rem }
 aside, footer { clear: both }
+.history { clear: both; margin: 1rem 0; font-size: .9rem }
 @media (max-width: 46rem) {
   .infobox { float: none; width: 100%; margin-left: 0 }
   .layout, nav input, nav label { display: block }
@@ -38,4 +45,11 @@ aside, footer { clear: both }
   nav input:checked + label::before { content: "▾ " }
   nav input:focus-visible + label { outline: 2px solid #07653f }
   nav input:not(:checked) ~ div { display: none }
+}
+@media print {
+  .layout { display: block }
+  nav, .skip, footer, [id="wiki:search"] { display: none }
+  a { color: inherit }
+  pre { white-space: pre-wrap }
+  .table { overflow: visible }
 }

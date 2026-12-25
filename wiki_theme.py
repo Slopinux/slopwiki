@@ -59,7 +59,9 @@ def menu(source, pages, order, ui):
                 raise ValueError(f"{path}:{n}: nieznana lub powtórzona strona: {name}")
             groups[-1][1].append((name, title.strip() or pages[name].title))
             seen.add(name)
-    remaining = ["index", "indeks"] if compact and not seen else ([] if compact else order)
+    remaining = order
+    if compact:
+        remaining = [] if seen else ["index", "indeks"]
     rest = [(name, pages[name].title) for name in remaining if name not in seen]
     groups.append((ui["rest"] if seen else ui["pages"], rest))
     return [(title, items) for title, items in groups if items]
