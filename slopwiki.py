@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 THEME = ROOT / "theme"
 
 
-def build(source, theme=THEME, *, lang="pl", search=None, history=False, report=False):
+def build(source, theme=THEME, *, lang="en", search=None, history=False, report=False):
     ui = labels(source, lang)
     site = Site(source, ui)
     pages = site.pages
@@ -48,25 +48,25 @@ def build(source, theme=THEME, *, lang="pl", search=None, history=False, report=
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generuj statyczną wiki z plików UTF-8.")
+    parser = argparse.ArgumentParser(description="Build a static wiki from UTF-8 text files.")
     parser.add_argument("source", type=Path, nargs="?", default=Path("pages"),
-                        help="katalog z plikami .md (domyślnie pages/)")
+                        help="directory containing .md files (default: pages/)")
     parser.add_argument("-o", "--output", type=Path, default=Path("build/site"),
-                        help="katalog wynikowy (domyślnie build/site/)")
+                        help="output directory (default: build/site/)")
     parser.add_argument("--theme", type=Path, default=Path("theme") if Path("theme").is_dir() else THEME,
-                        help="motyw (domyślnie lokalny theme/ lub motyw generatora)")
-    parser.add_argument("--check", action="store_true", help="sprawdź wiki bez zapisywania plików")
-    parser.add_argument("--lang", default="pl", help="język witryny (pl, en lub własny kod)")
-    parser.add_argument("--search", choices=["titles", "full"], help="wyszukiwanie offline na stronie indeksu")
-    parser.add_argument("--history", action="store_true", help="dodaj do artykułów 10 ostatnich zmian z Git")
-    parser.add_argument("--report", action="store_true", help="wypisz statystyki i strony bez odsyłaczy")
+                        help="theme directory (default: local theme/, or the generator theme)")
+    parser.add_argument("--check", action="store_true", help="validate the wiki without writing files")
+    parser.add_argument("--lang", default="en", help="site language (en, pl, or a custom code)")
+    parser.add_argument("--search", choices=["titles", "full"], help="enable offline search on the index page")
+    parser.add_argument("--history", action="store_true", help="show the last 10 Git changes on each article")
+    parser.add_argument("--report", action="store_true", help="print statistics and orphaned/unlinked pages")
     args = parser.parse_args()
     try:
         files = build(args.source, args.theme, lang=args.lang, search=args.search,
                       history=args.history, report=args.report)
         if not args.check:
             if args.output.resolve() == args.source.resolve():
-                raise ValueError("źródła i wynik wymagają osobnych katalogów")
+                raise ValueError("source and output must be separate directories")
             publish(files, args.output)
     except (ValueError, OSError) as exc:
         sys.exit(f"slopwiki: {exc}")

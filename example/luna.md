@@ -1,1 +1,1 @@
-#REDIRECT [[ksiezyc]]
+#REDIRECT [[moon]]

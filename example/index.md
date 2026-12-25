@@ -1,17 +1,17 @@
-# Atlas nocnego nieba
+# Night Sky Atlas
 
-Kilka obiektów, które można zobaczyć z Ziemi bez teleskopu.
+A few objects you can see from Earth without a telescope.
 
-## Od czego zacząć?
+## Where to start
 
-- [[Księżyc]] — sprawdź, jak zmienia się oświetlenie jego tarczy.
-- [[Wenus]] — poszukaj jej nisko nad horyzontem po zachodzie Słońca lub przed świtem.
+- [[Moon]] — watch how the illumination of its disc changes.
+- [[Venus]] — look for it low above the horizon after sunset or before dawn.
 
-## Jak rozpoznać obiekt?
+## How to identify an object?
 
-| Obiekt | Co widać gołym okiem? |
+| Object | What can you see with the naked eye? |
 |---|---|
-| [[luna]] | Tarczę, na której można rozróżnić ciemne obszary |
-| [[Gwiazda Wieczorna]] | Jasny punkt |
+| [[luna|Moon]] | A disc with dark regions you can make out |
+| [[Evening Star]] | A bright point of light |
 
-W [[indeks|indeksie]] można szukać także po nazwach łacińskich.
+Use the [[all|index]] to search by Latin names too.

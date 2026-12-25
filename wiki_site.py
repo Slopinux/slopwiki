@@ -11,7 +11,7 @@ from unicodedata import normalize
 
 from wiki_io import read
 from wiki_markup import Page, link, parse, render, slug
-from wiki_theme import NAME
+from wiki_theme import INDEX, NAME
 
 
 def key(text):
@@ -52,13 +52,13 @@ class Site:
         self.categories = {}
         self.members = defaultdict(list)
         for path in sorted(source.glob("*.md")):
-            if not NAME.fullmatch(path.stem) or path.stem == "indeks":
-                raise ValueError(f"{path}: niedozwolona nazwa pliku")
+            if not NAME.fullmatch(path.stem) or path.stem == INDEX:
+                raise ValueError(f"{path}: invalid file name")
             self.pages[path.stem] = parse(path)
         if "index" not in self.pages:
-            raise ValueError(f"{source}: brak index.md")
+            raise ValueError(f"{source}: missing index.md")
         self.order = sorted((n for n, p in self.pages.items() if not p.redirect), key=self.sort_key)
-        self.special("indeks", ui["all"])
+        self.special(INDEX, ui["all"])
         for name in self.order:
             page = self.pages[name]
             for label in [page.title, *page.aliases]:
@@ -83,7 +83,7 @@ class Site:
 
     def special(self, name, title):
         if name in self.pages:
-            raise ValueError(f"{name}.md: kolizja z generowaną stroną: {title}")
+            raise ValueError(f"{name}.md: collides with generated page: {title}")
         self.pages[name] = Page(Path(name + ".md"), title)
 
     def sort_key(self, name):
@@ -91,12 +91,12 @@ class Site:
 
     def report(self):
         pages = [self.pages[name] for name in self.order]
-        print(f"Artykuły: {len(pages)}, sekcje: {sum(len(p.sections) for p in pages)}, "
-              f"kategorie: {len(self.categories)}, przekierowania: {len(self.redirects)}, "
-              f"obrazy: {len(self.images)}, połączenia: {sum(len(p.outgoing) for p in pages)}")
+        print(f"Articles: {len(pages)}, sections: {sum(len(p.sections) for p in pages)}, "
+              f"categories: {len(self.categories)}, redirects: {len(self.redirects)}, "
+              f"images: {len(self.images)}, links: {sum(len(p.outgoing) for p in pages)}")
         for label, names in [
-            ("Osierocone", [p.name for p in pages if not p.backlinks and p.name != "index"]),
-            ("Bez odsyłaczy wychodzących", [p.name for p in pages if not p.outgoing]),
+            ("Orphans", [p.name for p in pages if not p.backlinks and p.name != "index"]),
+            ("No outgoing links", [p.name for p in pages if not p.outgoing]),
         ]:
             print(f"{label} ({len(names)}): " + ", ".join(names))
 
@@ -113,10 +113,10 @@ class Site:
             elif name not in self.pages:
                 candidates = self.names.get(key(name), set())
                 if len(candidates) > 1:
-                    raise ValueError(f"{where}: niejednoznaczny odsyłacz: {name}")
+                    raise ValueError(f"{where}: ambiguous link: {name}")
                 name = next(iter(candidates), None)
             if name not in self.pages or (marker and not section.strip()):
-                raise ValueError(f"{where}: nieznany odsyłacz [[{target}]]")
+                raise ValueError(f"{where}: unknown link [[{target}]]")
             dest = self.pages[name]
             if name in self.redirects:
                 dest, default = self.redirects[name]
@@ -125,7 +125,7 @@ class Site:
                 default = ""
                 break
             if name in trail:
-                raise ValueError(f"{where}: cykl przekierowań: {name}")
+                raise ValueError(f"{where}: redirect cycle: {name}")
             trail[name] = section
             where = f"{dest.path}:1"
             target = dest.redirect
@@ -138,7 +138,7 @@ class Site:
             if anchor not in dest.sections:
                 anchor = slug(anchor)
             if anchor not in dest.sections:
-                raise ValueError(f"{where}: nieznana sekcja: {value}")
+                raise ValueError(f"{where}: unknown section: {value}")
             return anchor
 
         anchor = fragment(section, default)
@@ -192,5 +192,5 @@ class Site:
         index += self.listing(self.order, bodies, search)
         if search:
             index += "<script>" + read(Path(__file__).with_name("search.js")) + "</script>"
-        bodies["indeks"] = index
+        bodies[INDEX] = index
         return bodies

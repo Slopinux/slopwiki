@@ -1,199 +1,207 @@
 # slopwiki
 
-Mały generator statycznej wiki z plików Markdown i odsyłaczy `[[wiki]]`.
-Potrzebuje Pythona 3.10+ z biblioteką standardową. Gotową witrynę można czytać
-bez serwera, internetu i JavaScriptu. Opcjonalne wyszukiwanie działa lokalnie.
+A small static wiki generator built from Markdown files and `[[wiki]]` links.
+It needs Python 3.10+ with the standard library. The generated site can be
+read without a server, internet connection, or JavaScript. Optional search
+runs locally in the browser.
 
-Licencja: [MIT](LICENSE).
+License: [MIT](LICENSE).
 
-## Przykład
+## Example
 
-W katalogu `slopwiki` uruchom `make example` i otwórz `build/example/index.html`.
-[Atlas nocnego nieba](example/index.md) pokazuje m.in. kategorie, przekierowanie,
-[infoboks, przypis](example/ksiezyc.md) i [wspólny fragment](example/templates/obserwacje.md).
-W indeksie wyszukaj `gwiazda poranna`, żeby znaleźć Wenus po aliasie.
-Polecenie bez `make`: `./slopwiki.py example --search full -o build/example`.
+In the `slopwiki` directory, run `make example` and open `build/example/index.html`.
+[The Night Sky Atlas](example/index.md) shows categories, a redirect,
+[an infobox and a footnote](example/moon.md), and a
+[shared snippet](example/templates/observations.md).
+In the index, search for `morning star` to find Venus by its alias.
+Without `make`: `./slopwiki.py example --search full -o build/example`.
 
-## Uruchomienie
+## Running
 
-Zachowaj cały katalog generatora razem z modułami `wiki_*.py`, `theme/` i `search.js`.
-W osobnym katalogu swojej wiki umieść `pages/index.md` z pierwszą linią `# Tytuł wiki`.
-Jeżeli generator znajduje się obok katalogu wiki, uruchom:
+Keep the entire generator directory together with the `wiki_*.py` modules,
+`theme/`, and `search.js`. In a separate wiki directory, create `pages/index.md`
+whose first line is `# Wiki title`. If the generator is next to the wiki
+directory, run:
 
 ```sh
 ../slopwiki/slopwiki.py
 ```
 
-Otwórz `build/site/index.html` w przeglądarce. Po zmianie źródeł ponownie
-uruchom generator i odśwież stronę. Możesz skopiować cały katalog `build/site/`
-na inny komputer lub na serwer plików statycznych. Linki są względne.
+Open `build/site/index.html` in a browser. After changing source files, run
+the generator again and refresh the page. You can copy the entire `build/site/`
+directory to another computer or a static file server. Links are relative.
 
 ```sh
-../slopwiki/slopwiki.py --check                   # sprawdź linki bez zapisu
-../slopwiki/slopwiki.py --check --report          # statystyki i osierocone strony
-../slopwiki/slopwiki.py --lang en --search titles # interfejs angielski, filtr w indeksie
-../slopwiki/slopwiki.py --search full --history    # pełny tekst i historia z lokalnego Git
-../slopwiki/slopwiki.py pages -o build/podglad    # własny katalog wynikowy
-make -C ../slopwiki check                         # testy samego generatora
+../slopwiki/slopwiki.py --check                   # validate links without writing
+../slopwiki/slopwiki.py --check --report          # statistics and orphaned pages
+../slopwiki/slopwiki.py --search titles           # optional title/alias filter
+../slopwiki/slopwiki.py --search full --history   # full text and local Git history
+../slopwiki/slopwiki.py pages -o build/preview    # custom output directory
+make -C ../slopwiki check                         # generator tests
 ```
 
-Ścieżki są liczone względem bieżącego katalogu. Przed zapisem generator sprawdza
-odsyłacze wiki, lokalne `href` i `src` w HTML oraz unikalność identyfikatorów.
-Nie pobiera adresów zewnętrznych. Kontrola nie obejmuje adresów w CSS ani w skryptach.
+Paths are relative to the current directory. Before writing, the generator
+checks wiki links, local `href` and `src` attributes in HTML, and identifier
+uniqueness. It never fetches external URLs. The check does not inspect URLs
+inside CSS or scripts.
 
-Używaj osobnego, zaufanego katalogu wynikowego. Uruchamiaj tylko jeden zapis naraz.
-Generator zapisuje tam listę swoich plików w `.slopwiki`, zastępuje je i usuwa
-nieaktualne. Po przerwaniu uruchom to samo polecenie ponownie. Do tego czasu
-katalog może zawierać strony z dwóch wersji. Nie edytuj plików wynikowych
-ani manifestu. Przy odmowie nadpisania zachowaj obce pliki i wskaż czysty
-katalog przez `-o`.
+Use a separate, trusted output directory and only one writer at a time. The
+generator stores the list of its files in `.slopwiki`, replaces them, and
+removes stale files. If an update is interrupted, rerun the same command.
+Until then the directory may contain pages from two versions. Do not edit
+output files or the manifest. If an overwrite is refused, keep the foreign
+files and use a clean directory with `-o`.
 
-## Strony
+## Pages
 
-Każdy plik `pages/*.md` w UTF-8 daje jedną stronę HTML. Plik `index.md` jest
-wymagany. Nazwę zacznij małą literą `a`–`z` lub cyfrą. Dalej możesz użyć też
-`-` i `_`. Nazwa `indeks` jest zarezerwowana dla automatycznego spisu stron.
-Artykuły są w jednym katalogu. Przykład `pages/poradnik.md`:
+Each UTF-8 file `pages/*.md` becomes one HTML page. `index.md` is required.
+Start a name with a lowercase letter `a`–`z` or a digit; you may also use `-`
+and `_` after that. The name `all` is reserved for the generated page index.
+Articles live in one flat directory. Example `pages/guide.md`:
 
 ````md
-# Pierwsza sesja
-[[Alias:Wprowadzenie]]
-[[Category:Poradniki]]
+# First session
+[[Alias:Introduction]]
+[[Category:Guides]]
 
-Zacznij od [[index|strony głównej]].
+Start from the [[index|home page]].
 
-## Polecenia
+## Commands
 
-1. Otwórz terminal.[^terminal]
-2. Wpisz polecenie:
+1. Open a terminal.[^terminal]
+2. Type the command:
 
 ```console
 ls /bin | sort
 ```
 
-Wróć do sekcji [[#polecenia]] lub przejdź do [[indeks|spisu stron]].
+Return to the section [[#commands]] or go to the [[all|page index]].
 
-[^terminal]: Przyda się też karta ze [[index|stroną główną]].
+[^terminal]: A note from the [[index|home page]] is useful here too.
 ````
 
-Jest to mały podzbiór składni Markdown z odsyłaczami wiki:
+This is a small subset of Markdown syntax with wiki links:
 
-- `# Tytuł` w pierwszym wierszu, `## Sekcja` i `### Podsekcja`. Nagłówki
-  zawierają zwykły tekst. Kliknięcie nagłówka pokazuje jego adres. Od trzech
-  nagłówków sekcji automatycznie powstaje zwijany spis treści. Osobny wiersz
-  `__TOC__` włącza go także dla krótszego tekstu, a `__NOTOC__` wyłącza.
-- `[[strona]]` używa tytułu strony, `[[strona#sekcja]]` tytułu sekcji,
-  `[[#sekcja]]` wskazuje bieżącą stronę, `[[strona|opis]]` zmienia etykietę.
-  Kotwice zachowują polskie litery, zamieniają odstępy na `-` i używają
-  małych liter. Powtórzenia dostają `-2`, `-3` itd. Odsyłacze zwrotne
-  pochodzą z treści artykułów. Możesz podać też tytuł, np. `[[Pierwsza sesja#Polecenia]]`.
-- Pusta linia oddziela akapity. Obsługiwane są `**pogrubienie**`, `*kursywa*`,
-  kod w pojedynczych grawisach, `[opis](https://example.org/wiki/Nazwa_(typ))`,
-  cytaty `> ` i tabele `| kolumna | kolumna |` z nagłówkiem w pierwszym wierszu.
-  Formatowanie wewnątrz wiersza jest jednopoziomowe. HTML jest wyświetlany jako tekst.
-- Listy `- ` i `1. ` można mieszać. Każdy poziom zagnieżdżenia wymaga dwóch
-  spacji wcięcia, maksymalnie 16 poziomów poniżej głównej listy.
-- Trzy grawisy na początku wiersza otwierają i zamykają blok kodu.
-  Dopisek `console` dodaje wizualny znak zachęty. W kodzie można pokazać
-  składnię linków bez tworzenia odsyłaczy.
-- `[^nazwa]` odsyła do jednoliniowego przypisu `[^nazwa]: Tekst`. Numeracja
-  odpowiada kolejności użycia. Jeden przypis można cytować wiele razy.
-  Brakujące, powtórzone, zagnieżdżone i nieużywane definicje są błędem.
+- `# Title` on the first line, then `## Section` and `### Subsection`.
+  Headings contain plain text. Clicking a heading shows its URL. Three or
+  more section headings automatically produce a collapsible table of contents.
+  A line containing only `__TOC__` enables it for shorter articles, and
+  `__NOTOC__` disables it.
+- `[[page]]` uses the page title, `[[page#section]]` the section title,
+  `[[#section]]` points to the current page, and `[[page|label]]` changes the
+  label. Anchors keep Unicode letters, replace whitespace with `-`, and use
+  lowercase. Duplicates get suffixes `-2`, `-3`, and so on. Backlinks come from
+  article content. You may also link by title, for example
+  `[[First session#Commands]]`.
+- A blank line separates paragraphs. Supported formatting includes
+  `**bold**`, `*italic*`, inline code in single backticks,
+  `[label](https://example.org/wiki/Name_(term))`, quotations `> `, and tables
+  `| column | column |` with a header in the first row. Inline formatting is
+  single-level; table cells can contain inline markup. HTML is displayed as text.
+- `- ` and `1. ` lists can be mixed. Each nesting level uses two spaces of
+  indentation, up to 16 levels below the top-level list.
+- Three backticks at the start of a line open and close a code block. The
+  `console` suffix adds a visual prompt. Inside code, link syntax is shown
+  literally.
+- `[^name]` refers to a one-line footnote defined as `[^name]: Text`. Numbers
+  follow order of use, and one footnote may be cited repeatedly. Missing,
+  duplicate, nested, and unused definitions are errors.
 
-## Aliasy, przekierowania i kategorie
+## Aliases, redirects, and categories
 
-Najpierw sprawdzana jest dokładna nazwa pliku bez `.md`, potem tytuły i aliasy
-bez rozróżniania wielkości liter. Gdy pasuje kilka stron, użyj nazwy pliku.
-`[[Alias:Wprowadzenie]]` w osobnym wierszu pozwala pisać `[[Wprowadzenie]]`.
-Alias nie tworzy osobnego adresu.
+Exact file names without `.md` are checked first, then titles and aliases after
+Unicode normalization and case folding. If several pages match, use the file
+name. `[[Alias:Introduction]]` on a line of its own lets you write
+`[[Introduction]]`; an alias does not create a separate URL.
 
-Aby zachować stary adres, pozostaw pod poprzednią nazwą plik z jednym wierszem:
+To keep an old URL, leave its previous file name in place with one redirect line:
 
 ```md
-#REDIRECT [[poradnik#polecenia]]
+#REDIRECT [[guide#commands]]
 ```
 
-Wewnętrzne odsyłacze prowadzą od razu do celu. Stary adres HTML przekierowuje
-czytelnika i wyświetla zwykły link. Generator odrzuca cykle, brakujące cele
-i przekierowanie strony głównej.
+Internal wiki links go straight to the target. The old HTML URL redirects the
+reader and displays an ordinary link. The generator rejects cycles, missing
+targets, and redirects of the home page.
 
-Wpisz `[[Category:Poradniki]]` w osobnym wierszu, aby dodać stronę do kategorii.
-Można dodać kilka takich wierszy. Użyj `[[:Category:Poradniki]]` do wskazania
-samej kategorii albo `[[categories]]` do spisu kategorii. Strony `categories`
-i `category-…` powstają tylko w razie potrzeby. Konflikt z nazwą artykułu
-zatrzymuje generowanie. Pełny indeks artykułów jest zawsze dostępny jako `[[indeks]]`.
+Put `[[Category:Guides]]` on a line of its own to add a page to a category.
+You can add several lines. Use `[[:Category:Guides]]` to point to the category
+itself or `[[categories]]` for the category index. Pages `categories` and
+`category-…` are generated only when needed. A collision with an article name
+stops generation. The complete article index is always available as `[[all]]`.
 
-## Ilustracje, szablony i infoboksy
+## Images, snippets, and infoboxes
 
-`![Opis ilustracji](images/diagram.png)` wstawia plik `pages/images/diagram.png`.
-Można używać PNG, JPEG (`.jpg` i `.jpeg`) oraz WebP. Obowiązują zasady nazewnictwa
-jak dla stron. Dla dekoracji można świadomie zostawić pusty opis `![](...)`.
-Generator sprawdza ścieżkę i nagłówek formatu, kopiuje użyte pliki do katalogu
-wynikowego bez zmiany rozmiaru. Nie dekoduje ani nie naprawia obrazów.
+`![Image description](images/diagram.png)` includes `pages/images/diagram.png`.
+Supported formats are PNG, JPEG (`.jpg` and `.jpeg`), and WebP. File names follow
+the same rules as pages. For decoration, an empty description `![](...)` is
+allowed. The generator checks the path and file signature, and copies used
+files to the output directory unchanged. It does not decode or repair images.
 
-Wiersz `{{uwaga}}` wstawia fragment Markdown z `pages/templates/uwaga.md`.
-Fragment nie wymaga tytułu. Szablony nie przyjmują parametrów, nie wykonują
-kodu i nie mogą zagnieżdżać innych szablonów. Odsyłacze są rozwiązywane
-w kontekście strony wstawiającej fragment.
+A line `{{notice}}` inserts the Markdown fragment `pages/templates/notice.md`.
+Fragments do not need a title. Templates take no parameters, execute no code,
+and cannot nest other templates. Links are resolved in the context of the page
+that includes the fragment.
 
-Infoboks to nazwana tabela z dwiema kolumnami:
+An infobox is a named two-column table:
 
 ```md
-:::infobox Podręcznik
-| Poziom | Początkujący |
-| Wstęp | [[poradnik]] |
+:::infobox Handbook
+| Level | Beginner |
+| Introduction | [[guide]] |
 :::
 ```
 
-## Wyszukiwanie i redakcja
+## Search and editorial checks
 
-- `--search titles` dodaje w `indeks.html` filtr tytułów, nazw plików, aliasów
-  i kategorii. `--search full` dołącza również tekst artykułów, co zwiększa
-  rozmiar indeksu. Wszystkie słowa zapytania muszą wystąpić w danym wpisie.
-  Filtr używa niewielkiego skryptu wpisanego w HTML, działa z `file://`.
-  Po wyłączeniu JavaScriptu nadal widać pełną listę. Bez `--search` skrypt
-  nie trafia do wyniku.
-- `--report` wypisuje statystyki, strony osierocone (poza stroną główną)
-  i strony bez odsyłaczy wychodzących. Liczy unikalne pary stron połączone
-  jawnym odsyłaczem wiki w treści. Pomija odsyłacze do siebie i automatyczne menu.
-  Połącz z `--check`, aby sam raport nie zapisywał witryny.
-- `--history` wymaga lokalnego Git i zaufanego repozytorium z historią.
-  Umieszcza pod artykułem daty, skrócone identyfikatory i **tematy commitów**
-  z maksymalnie 10 ostatnich zmian pod bieżącą nazwą pliku. Przed udostępnieniem
-  strony sprawdź, czy tematy można ujawnić. Domyślnie Git nie jest uruchamiany.
+- `--search titles` adds a filter to `all.html` for titles, file names, aliases,
+  and categories. `--search full` also includes article text, which makes the
+  index larger. All query words must appear in the matching entry. The filter
+  uses a small inline script in HTML and works over `file://`. With JavaScript
+  disabled, the full list remains visible. Without `--search`, no script is
+  added to the output.
+- `--report` prints statistics, orphaned pages (other than the home page), and
+  pages with no outgoing links. It counts unique pairs of pages connected by
+  explicit wiki links in article content, ignoring self-links and automatic
+  menus. Combine with `--check` to report without writing the site.
+- `--history` requires a local trusted Git repository with history. It adds
+  dates, shortened IDs, and **commit subjects** of up to 10 most recent changes
+  under each current file name. Check that the subjects can be made public
+  before publishing the page. Git is not invoked by default.
 
-## Menu i wygląd
+## Menu and appearance
 
-Opcjonalny `pages/menu.txt` zawiera grupy `# Nazwa grupy` i identyfikatory
-stron po jednym w wierszu. Po spacji możesz dodać krótszą etykietę.
-Do 30 artykułów pozostałe strony są dopisywane automatycznie. Powyżej 30
-zostają wybrane wpisy, a przy braku wpisów — strona główna i indeks. Pierwszy
-wiersz `@only` wymusza krótkie menu, `@all` pełne. Duże menu powtarza się na
-każdej stronie. Przykład:
+An optional `pages/menu.txt` contains groups `# Group name` and page IDs, one
+per line. After a space you may add a shorter label. With up to 30 articles,
+remaining pages are appended automatically. Above 30, only the chosen entries
+remain; if there are none, the home page and index remain. A first line `@only`
+forces the compact menu, while `@all` keeps the full menu. A large menu is
+repeated on every page. Example:
 
 ```text
 @only
-# Na początek
+# Getting started
 index Start
-poradnik
-indeks Wszystkie strony
+guide
+all All pages
 ```
 
-`--lang pl` (domyślnie) i `--lang en` ustawiają język HTML i etykiety strony.
-Inne kody, np. `de`, korzystają z angielskich etykiet jako podstawy. Własne
-tłumaczenia wpisuj do `pages/labels.txt`, po jednym `klucz=Tekst` w wierszu,
-np. `backlinks=Odsyłają tutaj`. Dostępne klucze: `pages`, `rest`, `all`,
-`backlinks`, `skip`, `top`, `contents`, `categories`, `search`, `fulltext`,
-`references`, `history`. Komunikaty narzędzia pozostają po polsku.
+The default UI language is English (`--lang en`). `--lang pl` enables the Polish
+labels. Other codes, such as `de`, use English labels as their base. Add
+custom translations to `pages/labels.txt`, one `key=Text` per line, for
+example `backlinks=Linked from here`. Available keys are `pages`, `rest`,
+`all`, `backlinks`, `skip`, `top`, `contents`, `categories`, `search`,
+`fulltext`, `references`, and `history`. Tool diagnostics are English only.
 
-Generator wybiera katalog `theme/` w bieżącym katalogu, a gdy go brakuje,
-korzysta z własnego prostego motywu. Możesz wskazać inny przez `--theme KATALOG`.
-Używaj zaufanych motywów. Motyw zawiera:
+The generator chooses `theme/` in the current directory; if it is missing, it
+uses its own simple theme. You can point to another directory with
+`--theme DIRECTORY`. Use trusted themes. A theme contains:
 
-- `page.html` — szablon z polami `$site` (tytuł strony głównej), `$title`,
-  `$nav`, `$body`, `$related`, `$kind` (`home` lub `article`), `$lang` i polami
-  etykiet, np. `$all`. Umieść `$body` w treści dokumentu. Zapis `$$` daje znak `$`.
-- `style.css` — arkusz stylów.
-- Opcjonalny `icons.txt` — w każdym wierszu identyfikator strony i ścieżka SVG
-  oddzielone spacją. `default` ustawia ikonę dla pozostałych stron.
-- Opcjonalne pliki `*.svg`, kopiowane do katalogu wynikowego.
+- `page.html` — a template with fields `$site` (home-page title), `$title`,
+  `$nav`, `$body`, `$related`, `$kind` (`home` or `article`), `$lang`, and the
+  label fields such as `$all`. Include `$body` in the document. Write `$$` for
+  a literal `$`.
+- `style.css` — a stylesheet.
+- Optional `icons.txt` — one page ID and SVG path per line, separated by a
+  space. `default` sets the icon for other pages.
+- Optional `*.svg` files, copied to the output directory.
