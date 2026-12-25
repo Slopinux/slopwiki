@@ -15,3 +15,33 @@ Run the generator from the wiki's own directory. Read `pages/` and write
 `build/site/` there. Use the project's `theme/` when present, otherwise the
 generator's built-in theme. `--theme` selects an explicit trusted directory.
 The generator has no dependency on a specific wiki or its branding.
+
+## slopwiki-003 — Restartable directory updates (2026-12-25)
+
+Preserve unrelated files and existing `.slopwiki` manifests. Before replacing
+or retiring individual files, atomically install an intermediate manifest with
+SHA-256 digests for arriving and retiring names. A retry accepts only matching
+files at those names, then refreshes ownership before changing any more bytes.
+Finish with the ordinary sorted name list. This permits restarts and changed
+inputs with one writer in a trusted directory. Readers can see mixed versions
+during an update. This is not a crash-durable whole-directory transaction.
+
+## slopwiki-004 — Stable links and bounded automatic navigation (2026-12-25)
+
+Resolve exact file IDs first, then unambiguous Unicode-normalized titles and
+aliases. Resolve redirects before rendering; collect backlinks at canonical
+destinations. Reserve generated names when needed and retain `indeks.html`
+across languages to keep old links and themes working. Generate a full article
+index once, and stop appending unlisted pages to each menu above 30 articles.
+Explicit menu entries and `@all` remain under the author's control.
+
+## slopwiki-005 — Local, optional enhancements (2026-12-25)
+
+Keep the Markdown subset and single CLI, with small Python modules for markup,
+site structure, themes and file handling. Include only local raster illustrations
+and one level of plain Markdown snippets from articles. Themes remain trusted.
+An optional inline script filters the existing HTML index, including on `file:`
+URLs; the unfiltered list works without scripts. Full text duplicates searchable
+content once in the index. Git history is opt-in because it exposes commit
+subjects and requires a trusted local Git checkout. No database or package
+installation is needed.
