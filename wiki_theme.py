@@ -8,6 +8,7 @@ from wiki_io import read, regular
 
 
 NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
+INDEX = "all"
 LABELS = {
     "pages": ("Strony", "Pages"),
     "rest": ("Pozostałe", "Other pages"),
@@ -36,7 +37,7 @@ def labels(source, lang):
             continue
         key, _, value = line.partition("=")
         if key not in LABELS or not value.strip() or key in seen:
-            raise ValueError(f"{path}:{n}: nieprawidłowa etykieta: {key}")
+            raise ValueError(f"{path}:{n}: invalid label: {key}")
         result[key] = value.strip()
         seen.add(key)
     return dict(result, lang=lang)
@@ -56,12 +57,12 @@ def menu(source, pages, order, ui):
         elif line:
             name, _, title = line.partition(" ")
             if name not in pages or name in seen:
-                raise ValueError(f"{path}:{n}: nieznana lub powtórzona strona: {name}")
+                raise ValueError(f"{path}:{n}: unknown or duplicate page: {name}")
             groups[-1][1].append((name, title.strip() or pages[name].title))
             seen.add(name)
     remaining = order
     if compact:
-        remaining = [] if seen else ["index", "indeks"]
+        remaining = [] if seen else ["index", INDEX]
     rest = [(name, pages[name].title) for name in remaining if name not in seen]
     groups.append((ui["rest"] if seen else ui["pages"], rest))
     return [(title, items) for title, items in groups if items]
@@ -90,7 +91,7 @@ def load_theme(theme, files, ui):
             continue
         if key not in ui and key not in {"site", "title", "nav", "body", "related", "kind"}:
             line = template.template.count("\n", 0, match.start()) + 1
-            raise ValueError(f"{path}:{line}: nieznane pole: {match[0]}")
+            raise ValueError(f"{path}:{line}: unknown field: {match[0]}")
         fields.add(key)
     icons = {}
     if "nav" in fields:
@@ -100,11 +101,11 @@ def load_theme(theme, files, ui):
                 continue
             pair = line.split(maxsplit=1)
             if len(pair) != 2 or pair[0] in icons or not NAME.fullmatch(pair[0]):
-                raise ValueError(f"{path}:{n}: wymagane unikalne ID i ścieżka SVG")
+                raise ValueError(f"{path}:{n}: unique ID and SVG path required")
             icons[pair[0]] = pair[1]
     files["style.css"] = regular(theme / "style.css").read_bytes()
     for path in sorted(theme.glob("*.svg")):
         if not NAME.fullmatch(path.stem):
-            raise ValueError(f"{path}: niedozwolona nazwa pliku")
+            raise ValueError(f"{path}: invalid file name")
         files[path.name] = regular(path).read_bytes()
     return template, fields, icons

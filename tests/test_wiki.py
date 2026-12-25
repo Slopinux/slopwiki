@@ -39,7 +39,7 @@ class WikiTest(unittest.TestCase):
                        check=True, capture_output=True, timeout=10)
         out = self.source / "build/site"
         self.assertEqual({p.name for p in out.iterdir()},
-                         {"index.html", "other.html", "indeks.html", "style.css", ".slopwiki"})
+                         {"index.html", "other.html", "all.html", "style.css", ".slopwiki"})
         self.assertIn('href="index.html">A &amp; B</a>', (out / "other.html").read_text())
 
     def test_custom_theme(self):
@@ -55,12 +55,12 @@ class WikiTest(unittest.TestCase):
         self.assertEqual((self.output / "mark.svg").read_text(), "<svg/>")
 
     def test_references(self):
-        self.write("index.md", "# Start\n[[shell]] [[shell#żółć-2|zobacz]]")
-        self.write("shell.md", "# Powłoka\n## Żółć!\n### Żółć\n[[#żółć]] [[index]]")
+        self.write("index.md", "# Start\n[[shell]] [[shell#result-2|see]]")
+        self.write("shell.md", "# Shell\n## Result!\n### Result\n[[#result]] [[index]]")
         files = wiki.build(self.source)
-        self.assertIn('<a href="shell.html#żółć-2">zobacz</a>', files["index.html"].decode())
+        self.assertIn('<a href="shell.html#result-2">see</a>', files["index.html"].decode())
         shell = files["shell.html"].decode()
-        self.assertIn('<a href="shell.html#żółć">Żółć!</a>', shell)
+        self.assertIn('<a href="shell.html#result">Result!</a>', shell)
         refs = shell.split("<aside>")[1].split("</aside>")[0]
         self.assertEqual(refs.count("index.html"), 1)
         self.assertNotIn("shell.html", refs)
@@ -105,23 +105,23 @@ class WikiTest(unittest.TestCase):
                     wiki.build(self.source)
 
     def test_names_and_menu(self):
-        self.write("new.md", "# Nowa")
-        self.write("menu.txt", "# Sekcja\nindex Dom")
+        self.write("new.md", "# New")
+        self.write("menu.txt", "# Section\nindex Home")
         html = wiki.build(self.source)["index.html"].decode()
-        self.assertIn("Dom</a>", html)
-        self.assertIn("Nowa</a>", html)
+        self.assertIn("Home</a>", html)
+        self.assertIn("New</a>", html)
         for menu in ("index\nindex", "index\nbad"):
             self.write("menu.txt", menu)
             with self.assertRaisesRegex(ValueError, "menu.txt:2:"):
                 wiki.build(self.source)
         self.write("menu.txt", "")
-        for name in ("indeks.md", "a b.md", "#x.md"):
+        for name in ("all.md", "a b.md", "#x.md"):
             self.write(name, "# A")
             with self.assertRaises(ValueError):
                 wiki.build(self.source)
             (self.source / name).unlink()
         (self.source / "index.md").unlink()
-        with self.assertRaisesRegex(ValueError, "brak index.md"):
+        with self.assertRaisesRegex(ValueError, "missing index.md"):
             wiki.build(self.source)
 
     def test_cli(self):
@@ -129,7 +129,7 @@ class WikiTest(unittest.TestCase):
         self.assertFalse(self.output.exists())
         self.assertEqual(self.generate().returncode, 0)
         previous = (self.output / "index.html").read_bytes()
-        self.write("index.md", "# Nowa\n[[missing]]")
+        self.write("index.md", "# New\n[[missing]]")
         result = self.generate()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("index.md:2:", result.stderr)
@@ -220,12 +220,12 @@ class WikiTest(unittest.TestCase):
         self.assertEqual((self.output / "index.html").read_bytes(), b"last")
 
     def test_unicode_and_generated_links(self):
-        nfd = unicodedata.normalize("NFD", "Żółć")
-        self.write("index.md", f"# Test\n## {nfd}\n## Żółć\n[[#żółć]] [[#{nfd.lower()}-2]]")
-        self.write("a.md", "# A\n[[indeks]] [[indeks|All]] [[index#żółć-2]]")
+        nfd = unicodedata.normalize("NFD", "Café")
+        self.write("index.md", f"# Test\n## {nfd}\n## Café\n[[#café]] [[#{nfd.lower()}-2]]")
+        self.write("a.md", "# A\n[[all]] [[all|All]] [[index#café-2]]")
         html = wiki.build(self.source)["a.html"].decode()
-        self.assertIn('href="index.html#żółć-2"', html)
-        self.assertIn('href="indeks.html">All</a>', html)
+        self.assertIn('href="index.html#café-2"', html)
+        self.assertIn('href="all.html">All</a>', html)
 
     def test_external_url(self):
         url = "https://example.org/wiki/Test_(a_(b))?x=1&y=2#link"
@@ -252,7 +252,7 @@ class WikiTest(unittest.TestCase):
         self.write("style.css", "")
         self.write("icons.txt", "default M0")
         for bad in ['<a href="#bad">', '<img src="absent.svg">', '<i id="x"><b id="x">',
-                    '<a href="../index.html">', '<a href="indeks.html#bad">']:
+                    '<a href="../index.html">', '<a href="all.html#bad">']:
             self.write("page.html", bad + "$body")
             with self.assertRaisesRegex(ValueError, "index.html"):
                 wiki.build(self.source, self.source)
@@ -262,7 +262,7 @@ class WikiTest(unittest.TestCase):
             self.write(f"a{i}.md", f"# Article {i}")
         files = wiki.build(self.source)
         self.assertLess(sum(map(len, files.values())), 1_500_000)
-        self.assertIn(b"a498.html", files["indeks.html"])
+        self.assertIn(b"a498.html", files["all.html"])
         self.assertNotIn(b"a498.html", files["index.html"])
 
     def test_compact_menu_and_labels(self):
@@ -275,9 +275,20 @@ class WikiTest(unittest.TestCase):
         self.assertIn('href="#wiki:content"', text)
         self.assertIn("See &amp; read", text)
         self.assertNotIn("Article", text.split("</nav>")[0])
-        self.assertIn(b"Article", files["indeks.html"])
+        self.assertIn(b"Article", files["all.html"])
         self.assertIn("All pages", text)
         self.assertEqual(self.generate("--lang", "en", "--check").returncode, 0)
+
+    def test_polish_locale(self):
+        self.write("index.md", "# Start\n[[other]]")
+        self.write("other.md", "# Other")
+        files = wiki.build(self.source, lang="pl")
+        text = files["index.html"].decode()
+        self.assertIn('lang="pl"', text)
+        self.assertIn(">Strony</label>", text)
+        self.assertIn("Indeks stron</a>", text)
+        result = self.generate("--lang", "pl", "--check")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_toc(self):
         self.write("index.md", "# Test\n## A\n### A-2\n## A\n### A")
@@ -294,7 +305,7 @@ class WikiTest(unittest.TestCase):
         args = [sys.executable, wiki.__file__, self.source, "-o", self.output]
         subprocess.run(args, cwd=self.source, check=True, capture_output=True)
         page = self.output / "index.html"
-        self.assertTrue(page.read_text().startswith("pl:"))
+        self.assertTrue(page.read_text().startswith("en:"))
         self.assertNotIn("<svg", page.read_text())
         subprocess.run(args + ["--theme", wiki.THEME], cwd=self.source, check=True, capture_output=True)
         self.assertIn("<svg", page.read_text())
@@ -313,13 +324,13 @@ class WikiTest(unittest.TestCase):
         for name in ("old", "older"):
             self.assertIn(b'content="0;url=a.html#first-part"', files[name + ".html"])
             self.assertIn(b'href="a.html#first-part"', files[name + ".html"])
-            self.assertNotIn(f"{name}.html".encode(), files["indeks.html"])
+            self.assertNotIn(f"{name}.html".encode(), files["all.html"])
 
     def test_conflicts_and_redirect_errors(self):
         self.write("a.md", "# Same")
         self.write("b.md", "# Same")
         self.write("index.md", "# Start\n[[Same]]")
-        with self.assertRaisesRegex(ValueError, "index.md:2: niejednoznaczny"):
+        with self.assertRaisesRegex(ValueError, "index.md:2: ambiguous"):
             wiki.build(self.source)
         self.write("index.md", "# Start\n[[a]] [[b]]")
         wiki.build(self.source)
@@ -331,26 +342,26 @@ class WikiTest(unittest.TestCase):
 
     def test_categories(self):
         self.write("index.md", "# Start\n[[:Category:Native trees|Trees]] [[categories]]")
-        self.write("a.md", "# Oak\n[[Category:Native trees]]\n[[Category:Liściaste]]")
+        self.write("a.md", "# Oak\n[[Category:Native trees]]\n[[Category:Deciduous]]")
         self.write("b.md", "# Ash\n[[Category:native trees]]")
         files = wiki.build(self.source, lang="en")
         self.assertEqual(files, wiki.build(self.source, lang="en"))
         self.assertIn(b'category-native-trees.html">Trees', files["index.html"])
-        self.assertIn("Liściaste", files["categories.html"].decode())
+        self.assertIn("Deciduous", files["categories.html"].decode())
         self.assertIn(b'categories.html">Categories', files["a.html"])
         listing = files["category-native-trees.html"].split(b'<ul class="index">')[1]
         self.assertLess(listing.index(b"Ash"), listing.index(b"Oak"))
         self.write("category-native-trees.md", "# Collision")
-        with self.assertRaisesRegex(ValueError, "kolizja"):
+        with self.assertRaisesRegex(ValueError, "collides"):
             wiki.build(self.source)
 
     def test_search(self):
         self.write("index.md", '# Home\n[[Alias:Other]]\nSecret </script><script>1</script>')
-        self.assertNotIn(b"<script>", wiki.build(self.source)["indeks.html"])
-        titles = wiki.build(self.source, search="titles")["indeks.html"]
+        self.assertNotIn(b"<script>", wiki.build(self.source)["all.html"])
+        titles = wiki.build(self.source, search="titles")["all.html"]
         self.assertIn(b'data-terms="index Other"', titles)
         self.assertNotIn(b"Secret", titles)
-        full = wiki.build(self.source, search="full")["indeks.html"]
+        full = wiki.build(self.source, search="full")["all.html"]
         self.assertIn(b"Secret", full)
         self.assertEqual(full.count(b"<script>"), 1)
         self.assertNotIn(b"fetch(", full)
@@ -460,10 +471,10 @@ Oak[^tree] and ash[^tree].[^paper]
         self.write("b.md", "# B\n[[a]]")
         result = self.generate("--report", "--check")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Artykuły: 3", result.stdout)
-        self.assertIn("połączenia: 2", result.stdout)
-        self.assertIn("Osierocone (1): b", result.stdout)
-        self.assertIn("Bez odsyłaczy wychodzących (1): a", result.stdout)
+        self.assertIn("Articles: 3", result.stdout)
+        self.assertIn("links: 2", result.stdout)
+        self.assertIn("Orphans (1): b", result.stdout)
+        self.assertIn("No outgoing links (1): a", result.stdout)
         self.assertFalse(self.output.exists())
 
     @unittest.skipUnless(shutil.which("git"), "optional Git history")

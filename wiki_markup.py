@@ -39,7 +39,7 @@ class Page:
 
 
 def slug(title):
-    return re.sub(r"[^\w]+", "-", normalize("NFC", title.lower())).strip("-") or "sekcja"
+    return re.sub(r"[^\w]+", "-", normalize("NFC", title.lower())).strip("-") or "section"
 
 
 def expand(path, lines):
@@ -53,23 +53,23 @@ def expand(path, lines):
         elif match := re.fullmatch(r"\{\{([a-z0-9][a-z0-9_-]*)\}\}", line.strip()):
             folder = path.parent / "templates"
             if folder.is_symlink():
-                raise ValueError(f"{folder}: niedozwolone dowiązanie")
+                raise ValueError(f"{folder}: symlinks not allowed")
             template = folder / (match[1] + ".md")
             yield n, ""
             for i, text in enumerate(read(template).splitlines(), 1):
                 if not fenced and text.strip().startswith("{{"):
-                    raise ValueError(f"{template}:{i}: zagnieżdżony szablon")
+                    raise ValueError(f"{template}:{i}: nested template")
                 if fenced:
                     fenced = text.rstrip() != "```"
                 elif text.startswith("```"):
                     fenced = True
                 yield n, text
             if fenced:
-                raise ValueError(f"{template}: niezamknięty blok kodu")
+                raise ValueError(f"{template}: unclosed code block")
             yield n, ""
             continue
         elif line.strip().startswith("{{"):
-            raise ValueError(f"{path}:{n}: błędna nazwa szablonu")
+            raise ValueError(f"{path}:{n}: invalid template name")
         yield n, line
 
 
@@ -78,10 +78,10 @@ def parse(path):
     lines = read(path).splitlines()
     if lines and (redirect := re.fullmatch(r"#REDIRECT +\[\[([^|\[\]]+)\]\]", lines[0].strip())):
         if path.stem == "index" or any(line.strip() for line in lines[1:]):
-            raise ValueError(f"{path}:1: niedozwolone przekierowanie")
+            raise ValueError(f"{path}:1: disallowed redirect")
         return Page(path, path.stem, redirect=redirect[1])
     if not lines or not lines[0].startswith("# ") or not lines[0][2:].strip():
-        raise ValueError(f"{path}:1: oczekiwano tytułu: # Tytuł")
+        raise ValueError(f"{path}:1: expected a title: # Title")
     page = Page(path, lines[0][2:].strip())
     rows = expand(path, lines[1:])
     separate = True
@@ -93,7 +93,7 @@ def parse(path):
                     break
                 code.append(text)
             else:
-                raise ValueError(f"{path}:{number}: niezamknięty blok kodu")
+                raise ValueError(f"{path}:{number}: unclosed code block")
             page.blocks.append(("console" if line.strip() == "```console" else "pre", code))
             continue
         indent = len(line) - len(line.lstrip(" "))
@@ -108,15 +108,15 @@ def parse(path):
                 if row == ":::" and entries:
                     break
                 if not row.startswith("|") or not row.endswith("|") or len(row) < 3:
-                    raise ValueError(f"{path}:{n}: oczekiwano | pole | wartość |")
+                    raise ValueError(f"{path}:{n}: expected | field | value |")
                 entries.append((n, row[1:-1]))
             else:
-                raise ValueError(f"{path}:{number}: niezamknięty infoboks")
+                raise ValueError(f"{path}:{number}: unclosed infobox")
             page.blocks.append(("info", (line.split(maxsplit=1)[1], entries)))
             continue
         if definition := re.fullmatch(r"\[\^([\w-]+)\]:\s*(.+)", line):
             if definition[1] in page.definitions:
-                raise ValueError(f"{path}:{number}: powtórzony przypis")
+                raise ValueError(f"{path}:{number}: duplicate footnote")
             page.definitions[definition[1]] = number, definition[2]
             continue
         if line in ("__TOC__", "__NOTOC__"):
@@ -126,7 +126,7 @@ def parse(path):
         if meta:
             value = normalize("NFC", meta[2].strip())
             if not value:
-                raise ValueError(f"{path}:{number}: pusta nazwa")
+                raise ValueError(f"{path}:{number}: empty name")
             entries = page.categories if meta[1] == "Category" else page.aliases
             if value not in entries:
                 entries.append(value)
@@ -145,7 +145,7 @@ def parse(path):
             continue
         if item := re.match(r"(-|\d+\.) +(.+)", line):
             if indent % 2 or indent > 32:
-                raise ValueError(f"{path}:{number}: błędne wcięcie listy")
+                raise ValueError(f"{path}:{number}: invalid list indentation")
             tag, text = "list", (indent // 2, "ul" if item[1] == "-" else "ol", item[2])
         elif line.startswith("> "):
             tag, text = "blockquote", line[2:]
@@ -177,17 +177,17 @@ def tokens(text, page, number, pattern=INLINE):
                 if not depth:
                     break
             if depth or pos <= match.end() + 1:
-                raise ValueError(f"{page.path}:{number}: błędny URL")
+                raise ValueError(f"{page.path}:{number}: invalid URL")
             url = text[match.start("url"):pos - 1]
         yield match, pos, url
 
 
 def image(src, alt, page, site, number):
     if not re.fullmatch(r"images/[a-z0-9][a-z0-9_-]*\.(png|jpe?g|webp)", src):
-        raise ValueError(f"{page.path}:{number}: błędna ścieżka obrazu: {src}")
+        raise ValueError(f"{page.path}:{number}: invalid image path: {src}")
     path = page.path.parent / src
     if path.parent.is_symlink():
-        raise ValueError(f"{path.parent}: niedozwolone dowiązanie")
+        raise ValueError(f"{path.parent}: symlinks not allowed")
     if path.name not in site.images:
         data = regular(path).read_bytes()
         if path.suffix == ".png":
@@ -197,7 +197,7 @@ def image(src, alt, page, site, number):
         else:
             valid = data.startswith(b"\xff\xd8\xff")
         if not valid:
-            raise ValueError(f"{path}: błędny nagłówek obrazu")
+            raise ValueError(f"{path}: invalid image header")
         site.images[path.name] = data
     return f'<img src="{path.name}" alt="{escape(alt)}" loading="lazy">'
 
@@ -207,20 +207,20 @@ def inline(text, page, pages, number, *, in_note=False):
     end = 0
     for match, pos, url in tokens(text, page, number):
         if match[0] == "[[":
-            raise ValueError(f"{page.path}:{number}: niezamknięty odsyłacz")
+            raise ValueError(f"{page.path}:{number}: unclosed wiki link")
         result.append(escape(text[end:match.start()]))
         end = pos
         tag = match.lastgroup
         if tag in ("code", "strong", "em"):
             result.append(f"<{tag}>{escape(match[tag])}</{tag}>")
         elif match[0] == "![":
-            raise ValueError(f"{page.path}:{number}: błędny obraz")
+            raise ValueError(f"{page.path}:{number}: invalid image")
         elif tag == "image":
             result.append(image(match["image"], match["alt"], page, pages, number))
         elif tag == "note":
             note = match["note"]
             if in_note or note not in page.definitions:
-                raise ValueError(f"{page.path}:{number}: błędny przypis: {note}")
+                raise ValueError(f"{page.path}:{number}: invalid footnote: {note}")
             num, count = page.citations.get(note, (len(page.citations) + 1, 0))
             page.citations[note] = num, count + 1
             result.append(f'<sup id="ref:{num}:{count + 1}"><a href="#note:{num}">[{num}]</a></sup>')
@@ -252,7 +252,7 @@ def table_rows(data, page, pages, *, info=False):
         if width is None:
             width = len(cells)
         if len(cells) != width:
-            raise ValueError(f"{page.path}:{number}: oczekiwano {width} kolumn")
+            raise ValueError(f"{page.path}:{number}: expected {width} columns")
         if not info and i == 1 and all(re.fullmatch(r"-+", c) for c in cells):
             continue
         row = ""
@@ -267,7 +267,7 @@ def lists(data, page, site):
     stack = []
     for n, (depth, tag, text) in data:
         if depth > len(stack):
-            raise ValueError(f"{page.path}:{n}: brak nadrzędnego elementu listy")
+            raise ValueError(f"{page.path}:{n}: missing parent list item")
         while len(stack) > depth + 1:
             parts.append(f"</li></{stack.pop()}>")
         if len(stack) > depth and stack[-1] != tag:
@@ -284,7 +284,7 @@ def lists(data, page, site):
 def references(page, site, label):
     for name, (n, _) in page.definitions.items():
         if name not in page.citations:
-            raise ValueError(f"{page.path}:{n}: nieużywany przypis: {name}")
+            raise ValueError(f"{page.path}:{n}: unused footnote: {name}")
     rows = []
     for name, (num, count) in page.citations.items():
         n, text = page.definitions[name]

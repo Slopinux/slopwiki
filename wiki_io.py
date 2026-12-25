@@ -10,7 +10,7 @@ from urllib.parse import unquote, urlsplit
 
 def regular(path):
     if path.is_symlink() or not path.is_file():
-        raise ValueError(f"{path}: wymagany zwykły plik")
+        raise ValueError(f"{path}: regular file required")
     return path
 
 
@@ -22,7 +22,7 @@ def read(path, *, optional=False):
         return data.decode("utf-8")
     except UnicodeDecodeError as exc:
         line = data.count(b"\n", 0, exc.start) + 1
-        raise ValueError(f"{path}:{line}: niepoprawne UTF-8") from exc
+        raise ValueError(f"{path}:{line}: invalid UTF-8") from exc
 
 
 class Document(HTMLParser):
@@ -38,7 +38,7 @@ class Document(HTMLParser):
         for key, value in attrs:
             if key == "id":
                 if not value or value in self.ids:
-                    raise ValueError(f"{self.name}:{self.getpos()[0]}: błędne id: {value}")
+                    raise ValueError(f"{self.name}:{self.getpos()[0]}: invalid id: {value}")
                 self.ids.add(value)
             if key in ("href", "src"):
                 self.links.append((self.getpos()[0], value or ""))
@@ -58,7 +58,7 @@ def check_html(files):
             anchor = unquote(parts.fragment)
             if (not url or parts.scheme or parts.netloc or dest not in files
                     or (anchor and dest in docs and anchor not in docs[dest].ids)):
-                raise ValueError(f"{name}:{line}: błędny odsyłacz: {url}")
+                raise ValueError(f"{name}:{line}: invalid link: {url}")
 
 
 OUTPUT = re.compile(r"[a-z0-9][a-z0-9_-]*\.(?:html|css|svg|png|jpg|jpeg|webp)")
@@ -66,7 +66,7 @@ OUTPUT = re.compile(r"[a-z0-9][a-z0-9_-]*\.(?:html|css|svg|png|jpg|jpeg|webp)")
 
 def publish(files, output):
     if output.is_symlink():
-        raise ValueError(f"{output}: katalog wyjściowy jest dowiązaniem")
+        raise ValueError(f"{output}: output directory is a symlink")
     output.mkdir(parents=True, exist_ok=True)
     manifest = output / ".slopwiki"
     old = set()
@@ -75,17 +75,17 @@ def publish(files, output):
         name, _, digest = line.partition("\t")
         recovering |= bool(digest)
         if not OUTPUT.fullmatch(name) or name in old:
-            raise ValueError(f"{manifest}: nieprawidłowa nazwa pliku")
+            raise ValueError(f"{manifest}: invalid file name")
         path = output / name
         if path.is_symlink() or path.exists():
             regular(path)
             if digest and digest != sha256(path.read_bytes()).hexdigest():
-                raise ValueError(f"{path}: odmowa nadpisania pliku")
+                raise ValueError(f"{path}: refusing to overwrite file")
             old.add(name)
     for name in files:
         path = output / name
         if not OUTPUT.fullmatch(name) or path.is_symlink() or (path.exists() and name not in old):
-            raise ValueError(f"{path}: odmowa nadpisania pliku")
+            raise ValueError(f"{path}: refusing to overwrite file")
 
     with TemporaryDirectory(dir=output) as temp:
         stage = Path(temp)

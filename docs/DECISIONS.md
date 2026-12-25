@@ -30,10 +30,11 @@ during an update. This is not a crash-durable whole-directory transaction.
 
 Resolve exact file IDs first, then unambiguous Unicode-normalized titles and
 aliases. Resolve redirects before rendering; collect backlinks at canonical
-destinations. Reserve generated names when needed and retain `indeks.html`
-across languages to keep old links and themes working. Generate a full article
-index once, and stop appending unlisted pages to each menu above 30 articles.
-Explicit menu entries and `@all` remain under the author's control.
+destinations. Reserve generated names when needed so generated-page links and
+themes keep working (the index page name is updated in slopwiki-006).
+Generate a full article index once, and stop appending unlisted pages to each
+menu above 30 articles. Explicit menu entries and `@all` remain under the
+author's control.
 
 ## slopwiki-005 — Local, optional enhancements (2026-12-25)
 
@@ -45,3 +46,10 @@ URLs; the unfiltered list works without scripts. Full text duplicates searchable
 content once in the index. Git history is opt-in because it exposes commit
 subjects and requires a trusted local Git checkout. No database or package
 installation is needed.
+
+## slopwiki-006 — English documentation and defaults (2026-12-25)
+
+Make English the default documentation language, example content language, UI
+language, CLI help, and diagnostic language. Keep the Polish label pack as an
+opt-in `--lang pl` locale. Generate the article index as `all.html` under the
+reserved `all` page name so the public URL and navigation label are English.
