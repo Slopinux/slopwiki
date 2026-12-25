@@ -30,10 +30,11 @@ during an update. This is not a crash-durable whole-directory transaction.
 
 Resolve exact file IDs first, then unambiguous Unicode-normalized titles and
 aliases. Resolve redirects before rendering; collect backlinks at canonical
-destinations. Reserve generated names when needed and keep old links and themes
-working. Generate a full article index once, and stop appending unlisted pages
-to each menu above 30 articles. Explicit menu entries and `@all` remain under
-the author's control.
+destinations. Reserve generated names when needed so generated-page links and
+themes keep working (the index page name is updated in slopwiki-006).
+Generate a full article index once, and stop appending unlisted pages to each
+menu above 30 articles. Explicit menu entries and `@all` remain under the
+author's control.
 
 ## slopwiki-005 — Local, optional enhancements (2026-12-25)
 
