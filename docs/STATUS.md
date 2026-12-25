@@ -8,9 +8,11 @@ and [decisions](DECISIONS.md).
   Site-specific content, branding and consumer tests live separately.
 - **Checks (2026-12-25):** `make check` passed 37 tests and validated the
   example with full search. The 500-title fixture produced 543,337 bytes.
-  The English default and Polish locale paths are both covered. Permissions:
-  English diagnostics, UI labels, docs and example content; the Polish label
-  pack remains available through `--lang pl`.
+  `make -C ../slopinux-wiki check` passed the deterministic offline build
+  and link test for the translated 22-article site. The English default and
+  Polish locale paths are both covered.
+- **Scope:** English diagnostics, UI labels, docs and example content; the
+  Polish label pack remains available through `--lang pl`.
 - **Dependencies:** Python only for normal use. Optional `--history` and
   its integration test use Git; `make` wraps the example and test commands.
   Optional index filtering uses browser JavaScript. No server is required.

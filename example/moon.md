@@ -8,7 +8,7 @@
 | Latin name | *Luna* |
 :::
 
-Earth's nearest neighbour in space shines with reflected sunlight.[^nasa]
+Earth's nearest neighbor in space shines with reflected sunlight.[^nasa]
 
 ## Phases
 

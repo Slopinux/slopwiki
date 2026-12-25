@@ -77,7 +77,7 @@ ls /bin | sort
 
 Return to the section [[#commands]] or go to the [[all|page index]].
 
-[^terminal]: A note from the [[index|home page]] is useful here too.
+[^terminal]: A tab with the [[index|home page]] is useful here too.
 ````
 
 This is a small subset of Markdown syntax with wiki links:
