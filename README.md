@@ -4,6 +4,8 @@ Mały generator statycznej wiki z plików Markdown i odsyłaczy `[[wiki]]`.
 Potrzebuje Pythona 3.10+ z biblioteką standardową. Gotową witrynę można czytać
 bez serwera, internetu i JavaScriptu. Opcjonalne wyszukiwanie działa lokalnie.
 
+Licencja: [MIT](LICENSE).
+
 ## Przykład
 
 W katalogu `slopwiki` uruchom `make example` i otwórz `build/example/index.html`.
