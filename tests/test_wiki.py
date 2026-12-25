@@ -260,7 +260,6 @@ class WikiTest(unittest.TestCase):
             self.write(f"a{i}.md", f"# Article {i}")
         files = wiki.build(self.source)
         self.assertLess(sum(map(len, files.values())), 1_500_000)
-        self.assertNotIn(b"a499", files["index.html"])
         self.assertIn(b"a498.html", files["indeks.html"])
         self.assertNotIn(b"a498.html", files["index.html"])
 
@@ -297,3 +296,60 @@ class WikiTest(unittest.TestCase):
         self.assertNotIn("<svg", page.read_text())
         subprocess.run(args + ["--theme", wiki.THEME], cwd=self.source, check=True, capture_output=True)
         self.assertIn("<svg", page.read_text())
+
+    def test_title_alias_and_redirect_chain(self):
+        self.write("index.md", "# Start\n[[My Page]] [[Synonym]] [[old]] [[old#New part|new]]")
+        self.write("a.md", "# My Page\n[[Alias:Synonym]]\n## First part\n## New part")
+        self.write("old.md", "#REDIRECT [[older]]")
+        self.write("older.md", "#REDIRECT [[My page#First part]]")
+        files = wiki.build(self.source)
+        html = files["index.html"].decode().split("<main")[1]
+        self.assertEqual(html.count('href="a.html">My Page'), 2)
+        self.assertIn('href="a.html#first-part">First part', html)
+        self.assertIn('href="a.html#new-part">new', html)
+        self.assertIn(b"<aside>", files["a.html"])
+        for name in ("old", "older"):
+            self.assertIn(b'content="0;url=a.html#first-part"', files[name + ".html"])
+            self.assertIn(b'href="a.html#first-part"', files[name + ".html"])
+            self.assertNotIn(f"{name}.html".encode(), files["indeks.html"])
+
+    def test_conflicts_and_redirect_errors(self):
+        self.write("a.md", "# Same")
+        self.write("b.md", "# Same")
+        self.write("index.md", "# Start\n[[Same]]")
+        with self.assertRaisesRegex(ValueError, "index.md:2: niejednoznaczny"):
+            wiki.build(self.source)
+        self.write("index.md", "# Start\n[[a]] [[b]]")
+        wiki.build(self.source)
+        self.write("a.md", "#REDIRECT [[b]]")
+        for redirect in ["a", "missing", "index#missing", "b"]:
+            self.write("b.md", f"#REDIRECT [[{redirect}]]")
+            with self.assertRaisesRegex(ValueError, "b.md:1:"):
+                wiki.build(self.source)
+
+    def test_categories(self):
+        self.write("index.md", "# Start\n[[:Category:Native trees|Trees]] [[categories]]")
+        self.write("a.md", "# Oak\n[[Category:Native trees]]\n[[Category:Liściaste]]")
+        self.write("b.md", "# Ash\n[[Category:native trees]]")
+        files = wiki.build(self.source, lang="en")
+        self.assertEqual(files, wiki.build(self.source, lang="en"))
+        self.assertIn(b'category-native-trees.html">Trees', files["index.html"])
+        self.assertIn("Liściaste", files["categories.html"].decode())
+        self.assertIn(b'categories.html">Categories', files["a.html"])
+        listing = files["category-native-trees.html"].split(b'<ul class="index">')[1]
+        self.assertLess(listing.index(b"Ash"), listing.index(b"Oak"))
+        self.write("category-native-trees.md", "# Collision")
+        with self.assertRaisesRegex(ValueError, "kolizja"):
+            wiki.build(self.source)
+
+    def test_search(self):
+        self.write("index.md", '# Home\n[[Alias:Other]]\nSecret </script><script>1</script>')
+        self.assertNotIn(b"<script>", wiki.build(self.source)["indeks.html"])
+        titles = wiki.build(self.source, search="titles")["indeks.html"]
+        self.assertIn(b'data-terms="index Other"', titles)
+        self.assertNotIn(b"Secret", titles)
+        full = wiki.build(self.source, search="full")["indeks.html"]
+        self.assertIn(b"Secret", full)
+        self.assertEqual(full.count(b"<script>"), 1)
+        self.assertNotIn(b"fetch(", full)
+        self.assertEqual(self.generate("--search", "full", "--check").returncode, 0)

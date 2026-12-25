@@ -11,6 +11,8 @@ nav input, nav label { display: none }
 .toc { background: #f3f6f5; padding: .8rem 1rem; width: fit-content; font-size: .95rem; clear: both }
 .toc ol { margin: .25rem 0 0; padding-left: 1.5rem }
 summary, nav label { cursor: pointer; font-weight: 600 }
+input[type=search] { font: inherit; max-width: 100%; padding: .3rem .6rem; border: 1px solid #64716c; border-radius: .25rem }
+output { font-variant-numeric: tabular-nums; white-space: nowrap }
 .layout { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 2rem }
 nav, aside, footer { font-size: .9rem }
 nav h2 { font-size: .85rem; margin: 1.5rem 0 .4rem; color: #596961 }

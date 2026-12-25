@@ -16,6 +16,9 @@ LABELS = {
     "skip": ("Przejdź do treści", "Skip to content"),
     "top": ("Na górę", "Back to top"),
     "contents": ("Spis treści", "Contents"),
+    "categories": ("Kategorie", "Categories"),
+    "search": ("Szukaj w tytułach i aliasach", "Search titles and aliases"),
+    "fulltext": ("Szukaj w artykułach", "Search articles"),
 }
 
 
