@@ -8,19 +8,21 @@ import sys
 
 from wiki_io import check_html, publish
 from wiki_markup import link
-from wiki_site import Site
+from wiki_site import Site, add_history
 from wiki_theme import labels, load_theme, menu, navigation
 
 ROOT = Path(__file__).resolve().parent
 THEME = ROOT / "theme"
 
 
-def build(source, theme=THEME, *, lang="pl", search=None):
+def build(source, theme=THEME, *, lang="pl", search=None, history=False, report=False):
     ui = labels(source, lang)
     site = Site(source, ui)
     pages = site.pages
     groups = menu(source, pages, site.order, ui)
     bodies = site.articles(search)
+    if history:
+        add_history(source, site, bodies)
     files = dict(site.redirect_files())
     files.update(site.images)
     template, fields, icons = load_theme(theme, files, ui)
@@ -40,6 +42,8 @@ def build(source, theme=THEME, *, lang="pl", search=None):
         )
         files[name + ".html"] = html.encode("utf-8")
     check_html(files)
+    if report:
+        site.report()
     return files
 
 
@@ -54,9 +58,12 @@ def main():
     parser.add_argument("--check", action="store_true", help="sprawdź wiki bez zapisywania plików")
     parser.add_argument("--lang", default="pl", help="język witryny (pl, en lub własny kod)")
     parser.add_argument("--search", choices=["titles", "full"], help="wyszukiwanie offline na stronie indeksu")
+    parser.add_argument("--history", action="store_true", help="dodaj do artykułów 10 ostatnich zmian z Git")
+    parser.add_argument("--report", action="store_true", help="wypisz statystyki i strony bez odsyłaczy")
     args = parser.parse_args()
     try:
-        files = build(args.source, args.theme, lang=args.lang, search=args.search)
+        files = build(args.source, args.theme, lang=args.lang, search=args.search,
+                      history=args.history, report=args.report)
         if not args.check:
             if args.output.resolve() == args.source.resolve():
                 raise ValueError("źródła i wynik wymagają osobnych katalogów")

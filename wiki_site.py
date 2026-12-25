@@ -3,8 +3,10 @@
 from collections import defaultdict
 from hashlib import sha256
 from html import escape, unescape
+import os
 from pathlib import Path
 import re
+import subprocess
 from unicodedata import normalize
 
 from wiki_io import read
@@ -14,6 +16,30 @@ from wiki_theme import NAME
 
 def key(text):
     return normalize("NFC", text.strip().casefold())
+
+
+def add_history(source, site, bodies):
+    """Read the local log once. Only export dates, short IDs and subjects."""
+    result = subprocess.run(
+        ["git", "-C", source, "--no-pager", "log", "--no-show-signature", "--no-notes",
+         "--no-renames", "--relative", "--format=@%H %cs %s", "--name-only", "--", "*.md"],
+        text=True, encoding="utf-8", errors="replace", capture_output=True,
+        env=dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0"),
+    )
+    if result.returncode:
+        raise ValueError(f"{source}: git log: {result.stderr.strip()}")
+    changes = {name + ".md": [] for name in site.order}
+    row = None
+    for line in result.stdout.split("\n"):
+        if match := re.fullmatch(r"@([a-f0-9]+) (\d{4}-\d\d-\d\d) (.*)", line):
+            row = f"<li>{match[2]} · <code>{match[1][:10]}</code> {escape(match[3])}</li>"
+        elif row and line in changes and len(changes[line]) < 10:
+            changes[line].append(row)
+    title = escape(site.ui["history"])
+    for path, items in changes.items():
+        if items:
+            bodies[path[:-3]] += (f'<details class="history"><summary>{title}</summary>'
+                                  f'<ol>{"".join(items)}</ol></details>')
 
 
 class Site:
@@ -62,6 +88,17 @@ class Site:
 
     def sort_key(self, name):
         return key(self.pages[name].title), name
+
+    def report(self):
+        pages = [self.pages[name] for name in self.order]
+        print(f"Artykuły: {len(pages)}, sekcje: {sum(len(p.sections) for p in pages)}, "
+              f"kategorie: {len(self.categories)}, przekierowania: {len(self.redirects)}, "
+              f"obrazy: {len(self.images)}, połączenia: {sum(len(p.outgoing) for p in pages)}")
+        for label, names in [
+            ("Osierocone", [p.name for p in pages if not p.backlinks and p.name != "index"]),
+            ("Bez odsyłaczy wychodzących", [p.name for p in pages if not p.outgoing]),
+        ]:
+            print(f"{label} ({len(names)}): " + ", ".join(names))
 
     def resolve(self, target, page, number):
         where = f"{page.path}:{number}"

@@ -20,6 +20,7 @@ LABELS = {
     "search": ("Szukaj w tytułach i aliasach", "Search titles and aliases"),
     "fulltext": ("Szukaj w artykułach", "Search articles"),
     "references": ("Przypisy", "References"),
+    "history": ("Historia zmian", "Revision history"),
 }
 
 

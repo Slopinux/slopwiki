@@ -1,6 +1,7 @@
 from base64 import b64decode
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 import tempfile
 import unittest
@@ -452,3 +453,37 @@ Oak[^tree] and ash[^tree].[^paper]
             with self.assertRaises(ValueError):
                 wiki.build(self.source, self.source)
             path.unlink()
+
+    def test_report(self):
+        self.write("index.md", "# Home\n[[a]] [[a]] [[index]]")
+        self.write("a.md", "# A")
+        self.write("b.md", "# B\n[[a]]")
+        result = self.generate("--report", "--check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Artykuły: 3", result.stdout)
+        self.assertIn("połączenia: 2", result.stdout)
+        self.assertIn("Osierocone (1): b", result.stdout)
+        self.assertIn("Bez odsyłaczy wychodzących (1): a", result.stdout)
+        self.assertFalse(self.output.exists())
+
+    @unittest.skipUnless(shutil.which("git"), "optional Git history")
+    def test_git_history(self):
+        def git(*args):
+            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                            "-c", "commit.gpgSign=false", *args], cwd=self.source,
+                           capture_output=True, check=True, timeout=10)
+        git("init")
+        pages = self.source / "pages"
+        pages.mkdir()
+        self.write("pages/index.md", "# Start")
+        git("add", "pages")
+        git("commit", "-m", "<First> & more")
+        self.write("pages/new.md", "# New")
+        git("add", "pages")
+        git("commit", "-m", "New page")
+        files = wiki.build(pages, history=True)
+        self.assertIn(b"&lt;First&gt; &amp; more", files["index.html"])
+        self.assertNotIn(b"New page", files["index.html"])
+        self.assertNotIn(b"test@example.org", files["new.html"])
+        self.assertIn(b"New page", files["new.html"])
+        self.assertNotIn(b"New page", wiki.build(pages)["new.html"])
